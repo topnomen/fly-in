@@ -12,12 +12,12 @@ import sys
 import time
 from typing import TextIO, TYPE_CHECKING
 
-from flyin.models.core import DroneState, Zone, ZoneType
-from flyin.models.values import DroneSnapshot, RenderState, TurnRecord
+from flyin.models import DroneState, Zone, ZoneType
+from flyin.models import DroneSnapshot, RenderState, TurnRecord
 from flyin.visualization.base import Visualizer
 
 if TYPE_CHECKING:
-    from flyin.simulation.engine import SimulationResult
+    from flyin.simulation import SimulationResult
 
 
 _COLOR_CODES: dict[str, int] = {
@@ -167,7 +167,7 @@ class TerminalVisualizer(Visualizer):
         lines.extend(self._drones_lines(state))
         lines.append("-" * self.width)
         if record is not None:
-            line = record.render_line()
+            line = record.line()
             lines.append(f"T{record.turn:02d}  {line or '(aucun mouvement)'}")
         else:
             lines.append("T00  (départ)")
@@ -193,7 +193,7 @@ class TerminalVisualizer(Visualizer):
             capacity = (
                 "∞"
                 if zone.capacity is None
-                else ("—" if not zone.is_accessible else str(zone.capacity))
+                else ("—" if zone.is_blocked else str(zone.capacity))
             )
             if zone.role.value == "end":
                 occupancy = state.delivered
@@ -232,8 +232,9 @@ class TerminalVisualizer(Visualizer):
                     for drone in flying
                 )
                 suffix = f"  en vol: {names}"
-            if connection.zone_a.is_accessible and (
-                connection.zone_b.is_accessible
+            if (
+                not connection.zone_a.is_blocked
+                and not connection.zone_b.is_blocked
             ):
                 lines.append(
                     f"  {connection.label:<16} "

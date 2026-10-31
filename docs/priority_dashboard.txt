@@ -1,311 +1,261 @@
 ================================================================================================
-FLY-IN  map=priority.txt  turn=00  status=RUNNING
+FLY-IN  map=03_priority_puzzle.txt  turn=00  status=RUNNING
 livrés 0/5   mouvements 0   attentes 0   en vol 0   temps 0.000s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=5  drones=D1 D2 D3 D4 D5
-  E E                    cap=∞  occ=0  drones=—
-  • A                    cap=1  occ=0  drones=—
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=0  drones=—
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=5  drones=D1 D2 D3 D4 D5
+  ⚠ slow_path1           cap=1  occ=0  drones=—
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=0  drones=—
+  ★ fast_path            cap=1  occ=0  drones=—
+  • merge_point          cap=3  occ=0  drones=—
+  E goal                 cap=∞  occ=0  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  S        zone       next=B     reste=3  attente=0  ●S>·B>·D>·E
-  D2  S        zone       next=A     reste=3  attente=0  ●S>·A>·D>·E
-  D3  S        zone       next=A     reste=4  attente=0  ●S>·A>·C>·E
-  D4  S        zone       next=B     reste=3  attente=0  ●S>·B>·D>·E
-  D5  S        zone       next=A     reste=3  attente=0  ●S>·A>·D>·E
+  D1  start    zone       next=fast_junction reste=4  attente=0  ●start>·fast_junction>·fast_path>·merge_point>·goal
+  D2  start    zone       next=slow_path1 reste=5  attente=0  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D3  start    zone       next=fast_junction reste=4  attente=0  ●start>·fast_junction>·fast_path>·merge_point>·goal
+  D4  start    zone       next=slow_path1 reste=5  attente=0  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D5  start    zone       next=fast_junction reste=4  attente=0  ●start>·fast_junction>·fast_path>·merge_point>·goal
 ------------------------------------------------------------------------------------------------
 T00  (départ)
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=01  status=RUNNING
-livrés 0/5   mouvements 2   attentes 3   en vol 0   temps 0.000s
+FLY-IN  map=03_priority_puzzle.txt  turn=01  status=RUNNING
+livrés 0/5   mouvements 2   attentes 3   en vol 1   temps 0.000s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=3  drones=D3 D4 D5
-  E E                    cap=∞  occ=0  drones=—
-  • A                    cap=1  occ=1  drones=D2
-  ★ B                    cap=2  occ=1  drones=D1
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=0  drones=—
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=3  drones=D3 D4 D5
+  ⚠ slow_path1           cap=1  occ=0  drones=—  réservé=1
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=1  drones=D1
+  ★ fast_path            cap=1  occ=0  drones=—
+  • merge_point          cap=3  occ=0  drones=—
+  E goal                 cap=∞  occ=0  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 1/1  en vol: 2→T2
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  B        zone       next=D     reste=2  attente=0  ✓S>●B>·D>·E
-  D2  A        zone       next=D     reste=2  attente=0  ✓S>●A>·D>·E
-  D3  S        zone       next=A     reste=4  attente=1  ●S>·A>·C>·E
-  D4  S        zone       next=B     reste=3  attente=1  ●S>·B>·D>·E
-  D5  S        zone       next=A     reste=3  attente=1  ●S>·A>·D>·E
+  D1  fast_junction zone       next=fast_path reste=3  attente=0  ✓start>●fast_junction>·fast_path>·merge_point>·goal
+  D2  start-slow_path1 vol (T2)   next=slow_path1 reste=5  attente=0  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D3  start    zone       next=fast_junction reste=4  attente=1  ●start>·fast_junction>·fast_path>·merge_point>·goal
+  D4  start    zone       next=slow_path1 reste=5  attente=1  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D5  start    zone       next=fast_junction reste=4  attente=1  ●start>·fast_junction>·fast_path>·merge_point>·goal
 ------------------------------------------------------------------------------------------------
-T01  D1-B D2-A
+T01  D1-fast_junction D2-start-slow_path1
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=02  status=RUNNING
-livrés 0/5   mouvements 4   attentes 6   en vol 0   temps 0.000s
+FLY-IN  map=03_priority_puzzle.txt  turn=02  status=RUNNING
+livrés 0/5   mouvements 5   attentes 5   en vol 0   temps 0.000s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=2  drones=D3 D5
-  E E                    cap=∞  occ=0  drones=—
-  • A                    cap=1  occ=1  drones=D2
-  ★ B                    cap=2  occ=1  drones=D4
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=1  drones=D1
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=2  drones=D4 D5
+  ⚠ slow_path1           cap=1  occ=1  drones=D2
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=1  drones=D3
+  ★ fast_path            cap=1  occ=1  drones=D1
+  • merge_point          cap=3  occ=0  drones=—
+  E goal                 cap=∞  occ=0  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  D        zone       next=E     reste=1  attente=0  ✓S>✓B>●D>·E
-  D2  A        zone       next=D     reste=2  attente=1  ✓S>●A>·D>·E
-  D3  S        zone       next=A     reste=4  attente=2  ●S>·A>·C>·E
-  D4  B        zone       next=D     reste=2  attente=0  ✓S>●B>·D>·E
-  D5  S        zone       next=A     reste=3  attente=2  ●S>·A>·D>·E
+  D1  fast_path zone       next=merge_point reste=2  attente=0  ✓start>✓fast_junction>●fast_path>·merge_point>·goal
+  D2  slow_path1 zone       next=slow_path2 reste=3  attente=0  ✓start>●slow_path1>·slow_path2>·merge_point>·goal
+  D3  fast_junction zone       next=fast_path reste=3  attente=0  ✓start>●fast_junction>·fast_path>·merge_point>·goal
+  D4  start    zone       next=slow_path1 reste=5  attente=2  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D5  start    zone       next=fast_junction reste=4  attente=2  ●start>·fast_junction>·fast_path>·merge_point>·goal
 ------------------------------------------------------------------------------------------------
-T02  D1-D D4-B
+T02  D1-fast_path D2-slow_path1 D3-fast_junction
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=03  status=RUNNING
-livrés 1/5   mouvements 7   attentes 8   en vol 0   temps 0.000s
+FLY-IN  map=03_priority_puzzle.txt  turn=03  status=RUNNING
+livrés 0/5   mouvements 10   attentes 5   en vol 1   temps 0.001s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=1  drones=D3
-  E E                    cap=∞  occ=1  drones=—
-  • A                    cap=1  occ=1  drones=D5
-  ★ B                    cap=2  occ=1  drones=D4
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=1  drones=D2
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=0  drones=—
+  ⚠ slow_path1           cap=1  occ=0  drones=—  réservé=1
+  • slow_path2           cap=1  occ=1  drones=D2
+  ★ fast_junction        cap=2  occ=1  drones=D5
+  ★ fast_path            cap=1  occ=1  drones=D3
+  • merge_point          cap=3  occ=1  drones=D1
+  E goal                 cap=∞  occ=0  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 1/1  en vol: 4→T4
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  D        zone       next=E     reste=1  attente=0  ✓S>✓A>●D>·E
-  D3  S        zone       next=A     reste=4  attente=3  ●S>·A>·C>·E
-  D4  B        zone       next=D     reste=2  attente=1  ✓S>●B>·D>·E
-  D5  A        zone       next=D     reste=2  attente=0  ✓S>●A>·D>·E
+  D1  merge_point zone       next=goal  reste=1  attente=0  ✓start>✓fast_junction>✓fast_path>●merge_point>·goal
+  D2  slow_path2 zone       next=merge_point reste=2  attente=0  ✓start>✓slow_path1>●slow_path2>·merge_point>·goal
+  D3  fast_path zone       next=merge_point reste=2  attente=0  ✓start>✓fast_junction>●fast_path>·merge_point>·goal
+  D4  start-slow_path1 vol (T4)   next=slow_path1 reste=5  attente=0  ●start>·slow_path1>·slow_path2>·merge_point>·goal
+  D5  fast_junction zone       next=fast_path reste=3  attente=0  ✓start>●fast_junction>·fast_path>·merge_point>·goal
 ------------------------------------------------------------------------------------------------
-T03  D1-E D2-D D5-A
+T03  D1-merge_point D2-slow_path2 D3-fast_path D4-start-slow_path1 D5-fast_junction
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=04  status=RUNNING
-livrés 2/5   mouvements 9   attentes 10   en vol 0   temps 0.001s
+FLY-IN  map=03_priority_puzzle.txt  turn=04  status=RUNNING
+livrés 1/5   mouvements 15   attentes 5   en vol 0   temps 0.001s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=1  drones=D3
-  E E                    cap=∞  occ=2  drones=—
-  • A                    cap=1  occ=1  drones=D5
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=1  drones=D4
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=0  drones=—
+  ⚠ slow_path1           cap=1  occ=1  drones=D4
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=0  drones=—
+  ★ fast_path            cap=1  occ=1  drones=D5
+  • merge_point          cap=3  occ=2  drones=D2 D3
+  E goal                 cap=∞  occ=1  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-  D3  S        zone       next=A     reste=4  attente=4  ●S>·A>·C>·E
-  D4  D        zone       next=E     reste=1  attente=0  ✓S>✓B>●D>·E
-  D5  A        zone       next=D     reste=2  attente=1  ✓S>●A>·D>·E
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D2  merge_point zone       next=goal  reste=1  attente=0  ✓start>✓slow_path1>✓slow_path2>●merge_point>·goal
+  D3  merge_point zone       next=goal  reste=1  attente=0  ✓start>✓fast_junction>✓fast_path>●merge_point>·goal
+  D4  slow_path1 zone       next=slow_path2 reste=3  attente=0  ✓start>●slow_path1>·slow_path2>·merge_point>·goal
+  D5  fast_path zone       next=merge_point reste=2  attente=0  ✓start>✓fast_junction>●fast_path>·merge_point>·goal
 ------------------------------------------------------------------------------------------------
-T04  D2-E D4-D
+T04  D1-goal D2-merge_point D3-merge_point D4-slow_path1 D5-fast_path
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=05  status=RUNNING
-livrés 3/5   mouvements 12   attentes 10   en vol 0   temps 0.001s
+FLY-IN  map=03_priority_puzzle.txt  turn=05  status=RUNNING
+livrés 3/5   mouvements 19   attentes 5   en vol 0   temps 0.001s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=0  drones=—
-  E E                    cap=∞  occ=3  drones=—
-  • A                    cap=1  occ=1  drones=D3
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=1  drones=D5
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=0  drones=—
+  ⚠ slow_path1           cap=1  occ=0  drones=—
+  • slow_path2           cap=1  occ=1  drones=D4
+  ★ fast_junction        cap=2  occ=0  drones=—
+  ★ fast_path            cap=1  occ=0  drones=—
+  • merge_point          cap=3  occ=1  drones=D5
+  E goal                 cap=∞  occ=3  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-  D3  A        zone       next=C     reste=3  attente=0  ✓S>●A>·C>·E
-  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D5  D        zone       next=E     reste=1  attente=0  ✓S>✓A>●D>·E
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓slow_path1>✓slow_path2>✓merge_point>●goal
+  D3  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D4  slow_path2 zone       next=merge_point reste=2  attente=0  ✓start>✓slow_path1>●slow_path2>·merge_point>·goal
+  D5  merge_point zone       next=goal  reste=1  attente=0  ✓start>✓fast_junction>✓fast_path>●merge_point>·goal
 ------------------------------------------------------------------------------------------------
-T05  D3-A D4-E D5-D
+T05  D2-goal D3-goal D4-slow_path2 D5-merge_point
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=06  status=RUNNING
-livrés 4/5   mouvements 14   attentes 10   en vol 1   temps 0.001s
+FLY-IN  map=03_priority_puzzle.txt  turn=06  status=RUNNING
+livrés 4/5   mouvements 21   attentes 5   en vol 0   temps 0.001s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=0  drones=—
-  E E                    cap=∞  occ=4  drones=—
-  • A                    cap=1  occ=0  drones=—
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=0  drones=—  réservé=1
-  • D                    cap=1  occ=0  drones=—
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=0  drones=—
+  ⚠ slow_path1           cap=1  occ=0  drones=—
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=0  drones=—
+  ★ fast_path            cap=1  occ=0  drones=—
+  • merge_point          cap=3  occ=1  drones=D4
+  E goal                 cap=∞  occ=4  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              1/1  en vol: 3→T7
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-  D3  A-C      vol (T7)   next=C     reste=3  attente=0  ✓S>●A>·C>·E
-  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓slow_path1>✓slow_path2>✓merge_point>●goal
+  D3  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D4  merge_point zone       next=goal  reste=1  attente=0  ✓start>✓slow_path1>✓slow_path2>●merge_point>·goal
+  D5  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
 ------------------------------------------------------------------------------------------------
-T06  D3-A-C D5-E
+T06  D4-merge_point D5-goal
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 ================================================================================================
-FLY-IN  map=priority.txt  turn=07  status=RUNNING
-livrés 4/5   mouvements 15   attentes 10   en vol 0   temps 0.001s
+FLY-IN  map=03_priority_puzzle.txt  turn=07  status=RUNNING
+livrés 5/5   mouvements 22   attentes 5   en vol 0   temps 0.001s
 ------------------------------------------------------------------------------------------------
 ZONES
-  S S                    cap=∞  occ=0  drones=—
-  E E                    cap=∞  occ=4  drones=—
-  • A                    cap=1  occ=0  drones=—
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=1  drones=D3
-  • D                    cap=1  occ=0  drones=—
-  ✖ X                    cap=—  occ=0  drones=—
+  S start                cap=∞  occ=0  drones=—
+  ⚠ slow_path1           cap=1  occ=0  drones=—
+  • slow_path2           cap=1  occ=0  drones=—
+  ★ fast_junction        cap=2  occ=0  drones=—
+  ★ fast_path            cap=1  occ=0  drones=—
+  • merge_point          cap=3  occ=0  drones=—
+  E goal                 cap=∞  occ=5  drones=—
 ------------------------------------------------------------------------------------------------
 LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
+  start-slow_path1 0/1
+  start-fast_junction 0/1
+  slow_path1-slow_path2 0/1
+  slow_path2-merge_point 0/1
+  fast_junction-fast_path 0/1
+  fast_path-merge_point 0/1
+  merge_point-goal 0/2
 ------------------------------------------------------------------------------------------------
 DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-  D3  C        zone       next=E     reste=1  attente=0  ✓S>✓A>●C>·E
-  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓slow_path1>✓slow_path2>✓merge_point>●goal
+  D3  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
+  D4  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓slow_path1>✓slow_path2>✓merge_point>●goal
+  D5  —        livré ✓    next=—     reste=0  attente=0  ✓start>✓fast_junction>✓fast_path>✓merge_point>●goal
 ------------------------------------------------------------------------------------------------
-T07  D3-C
-================================================================================================
-Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
-================================================================================================
-FLY-IN  map=priority.txt  turn=08  status=RUNNING
-livrés 5/5   mouvements 16   attentes 10   en vol 0   temps 0.001s
-------------------------------------------------------------------------------------------------
-ZONES
-  S S                    cap=∞  occ=0  drones=—
-  E E                    cap=∞  occ=5  drones=—
-  • A                    cap=1  occ=0  drones=—
-  ★ B                    cap=2  occ=0  drones=—
-  ⚠ C                    cap=1  occ=0  drones=—
-  • D                    cap=1  occ=0  drones=—
-  ✖ X                    cap=—  occ=0  drones=—
-------------------------------------------------------------------------------------------------
-LIENS
-  S-A              0/1
-  S-B              0/1
-  A-D              0/1
-  B-D              0/1
-  A-C              0/1
-  B-C              0/1
-  D-E              0/1
-  C-E              0/1
-  A-X              bloqué
-------------------------------------------------------------------------------------------------
-DRONES
-  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-  D3  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓C>●E
-  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
-  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
-------------------------------------------------------------------------------------------------
-T08  D3-E
+T07  D4-goal
 ================================================================================================
 Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
 
 === SUCCÈS ===
-tours=8 livrés=5 mouvements=16 attentes=10 tours_moy=5.20
-temps réel : 0.0009s
+tours=7 livrés=5 mouvements=22 attentes=5 tour_moyen=5.40
+temps réel : 0.0010s
 

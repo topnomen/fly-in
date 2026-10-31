@@ -14,8 +14,8 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from flyin.errors import GuiUnavailable
-from flyin.models.core import DroneState, ZoneType
-from flyin.models.values import RenderState, TurnRecord
+from flyin.models import DroneState, ZoneType
+from flyin.models import RenderState, TurnRecord
 from flyin.visualization.base import Visualizer
 from flyin.visualization.gui_common import (
     DELIVERED_OFFSETS,
@@ -27,7 +27,7 @@ from flyin.visualization.gui_common import (
 )
 
 if TYPE_CHECKING:
-    from flyin.simulation.engine import SimulationResult
+    from flyin.simulation import SimulationResult
 
 
 _FUNCTION_NAMES: dict[str, str] = {
@@ -80,8 +80,8 @@ class RaylibVisualizer(Visualizer):
     def __init__(
         self,
         *,
-        width: int = 1000,
-        height: int = 700,
+        width: int = 1800,
+        height: int = 950,
         turn_delay: float = 0.55,
         title: str = "Fly-in",
     ) -> None:
@@ -339,14 +339,6 @@ class RaylibVisualizer(Visualizer):
                     GuiColors.red,
                     3,
                 )
-            self._text(
-                zone.name,
-                point[0],
-                point[1] - 9,
-                19,
-                GuiColors.background,
-                center=True,
-            )
             if zone.role.value == "end":
                 occupancy = state.delivered
             else:
@@ -354,16 +346,28 @@ class RaylibVisualizer(Visualizer):
             capacity = "inf" if zone.capacity is None else str(zone.capacity)
             label = f"{occupancy}/{capacity}"
             if zone.zone_type is ZoneType.PRIORITY:
-                label = f"PRIO {label}"
+                label = f"P {label}"
             elif zone.zone_type is ZoneType.RESTRICTED:
-                label = f"RESTR {label}"
+                label = f"R {label}"
             elif zone.zone_type is ZoneType.BLOCKED:
-                label = "BLOQUE"
+                label = "X"
+
+            above = (zone.x + zone.y) % 2 == 0
+            name_y = point[1] - radius - 22 if above else point[1] + radius + 8
+            info_y = point[1] + radius + 8 if above else point[1] - radius - 22
+            self._text(
+                self._layout.short_name(zone),
+                point[0],
+                name_y,
+                13,
+                GuiColors.text,
+                center=True,
+            )
             self._text(
                 label,
                 point[0],
-                point[1] + radius + 6,
-                15,
+                info_y,
+                11,
                 GuiColors.muted,
                 center=True,
             )

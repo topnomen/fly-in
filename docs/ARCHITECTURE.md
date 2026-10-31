@@ -1,142 +1,132 @@
 # Architecture de Fly-in
 
-Ce document explique simplement comment le code est organisé. Les docstrings
-du code sont en français et reprennent ces idées classe par classe.
+Ce document explique le code simplement. Les docstrings du code sont aussi en
+français.
 
-## Vue d'ensemble
+## Les fichiers, dans l'ordre de lecture
 
-Le projet sépare quatre couches :
+```text
+src/flyin/
+├── models.py        les objets : Zone, Connection, Graph, Route, Drone
+├── parser.py        le texte -> un Graph
+├── pathfinding.py   Dijkstra + répartition des drones
+├── simulation.py    la boucle des tours et les capacités
+├── output.py        la sortie obligatoire D1-zone
+├── main.py          sys.argv + Application + choix de la GUI
+└── visualization/
+    ├── base.py      Visualizer, NullVisualizer, CompositeVisualizer
+    ├── terminal.py  tableau de bord ANSI
+    ├── gui_common.py projection, couleurs, animation
+    ├── pygame_view.py fenêtre Pygame
+    └── raylib_view.py fenêtre Raylib
+```
+
+## Le trajet d'une carte
 
 ```text
 fichier texte
      │
      ▼
-  Parser ──────────────▶ Graph (zones + connexions)
-     │                         │
-     │                         ├──▶ Pathfinder (Dijkstra)
-     │                         │        │
-     │                         │        ▼
-     │                         │    RouteAllocator (répartition)
-     │                         │        │
-     ▼                         ▼        ▼
-  Application ───────────▶ Simulation ──▶ Scheduler
-                                   │          │
-                                   │          └── ReservationTable
-                                   ├──▶ OutputWriter (sortie obligatoire)
+  Parser ──────────────▶ Graph
+     │                     │
+     │                     ▼
+     │                 Pathfinder ──▶ routes
+     │                     │
+     │                     ▼
+     │              RouteAllocator (tourniquet)
+     │                     │
+     ▼                     ▼
+  Application ───────▶ Simulation ──▶ Scheduler
+                                   ├──▶ Output
                                    └──▶ Visualizer
-                                          ├── TerminalVisualizer
-                                          ├── PygameVisualizer
-                                          └── RaylibVisualizer
 ```
 
-- **Models** : objets stables (zone, connexion, graphe, route).
-- **Parser** : transforme le texte en objets et refuse les cartes invalides.
-- **Pathfinding** : choisit les chemins et répartit les drones.
-- **Simulation** : avance tour par tour, applique les capacités.
-- **Output** : écrit `D1-A`, `D1-B-C`, etc.
-- **Visualization** : affiche soit une fenêtre Pygame/Raylib, soit un tableau
-  de bord ANSI, sans polluer stdout.
+## Les classes importantes
 
-## Rôle des classes
-
-| Classe | Rôle simple |
+| Classe | Rôle |
 |---|---|
-| `Zone` | Une zone : nom, position, type, capacité. |
-| `Connection` | Un lien bidirectionnel entre deux zones. |
-| `Graph` | La carte complète et l'index des voisins. |
-| `Route` | Une suite de zones et son coût. |
-| `Drone` | Un drone : position, état, itinéraire, attente. |
-| `Move` | Un mouvement affichable. |
-| `TurnRecord` | Tous les mouvements d'un tour. |
-| `Parser` | Lit et valide le fichier. |
-| `DijkstraStrategy` | Calcule le meilleur chemin. |
-| `Pathfinder` | Façade + cache + routes alternatives. |
-| `RouteAllocator` | Répartit les drones sur plusieurs routes. |
-| `Scheduler` | Décide qui bouge à chaque tour. |
-| `ReservationTable` | Compte les places et les liens pendant un tour. |
-| `Simulation` | Orchestre la boucle de tours. |
-| `TerminalVisualizer` | Affiche le tableau de bord ANSI. |
-| `PygameVisualizer` | Ouvre une fenêtre Pygame et anime les drones. |
-| `RaylibVisualizer` | Ouvre une fenêtre Raylib et anime les drones. |
-| `ScreenLayout` | Projette les coordonnées de la carte vers l'écran. |
-| `DroneTransition` | Interpole la position d'un drone pendant un tour. |
-| `OutputWriter` | Écrit la sortie obligatoire. |
-| `Application` | Assemble tout et gère les erreurs. |
+| `Zone` | nom, position, type, capacité, coût d'entrée |
+| `Connection` | lien bidirectionnel et capacité |
+| `Graph` | zones, liens, voisins, départ et arrivée |
+| `Route` | suite de zones et coût |
+| `Drone` | position, état, itinéraire |
+| `Parser` | lit et valide la carte |
+| `Pathfinder` | Dijkstra et routes alternatives |
+| `RouteAllocator` | distribue les routes en tourniquet |
+| `Scheduler` | choisit les mouvements d'un tour |
+| `Simulation` | applique les mouvements et livre les drones |
+| `Output` | écrit `D1-zone` ou `D1-connexion` |
+| `TerminalVisualizer` | tableau de bord texte |
+| `PygameVisualizer` | fenêtre Pygame animée |
+| `RaylibVisualizer` | fenêtre Raylib animée |
 
-## Un tour, étape par étape
+## Un tour
 
-1. **Arrivées** : les drones en vol qui arrivent ce tour sont placés dans leur
-   zone. Ils ne peuvent pas repartir dans le même tour.
-2. **Occupation** : on compte les drones par zone et les drones en vol.
-3. **Planification** : le scheduler trie les drones (les plus proches de
-   l'arrivée d'abord) et tente les mouvements.
-4. **Application** : les mouvements acceptés sont appliqués simultanément.
-5. **Livraison** : les drones dans la zone d'arrivée sont marqués livrés.
-6. **Sortie** : on écrit la ligne du tour, on met à jour les statistiques.
+1. Les drones en vol arrivent dans leur zone.
+2. On compte les drones dans chaque zone.
+3. Le scheduler trie les drones : les plus proches du but d'abord.
+4. Chaque drone tente son mouvement.
+   - Mouvement normal : coût 1.
+   - `restricted` : départ sur le lien, arrivée au tour suivant.
+   - Zone pleine ou lien plein : le drone attend.
+5. Les mouvements acceptés sont appliqués ensemble.
+6. Les drones dans la zone d'arrivée sont livrés.
 
 ## Règles de capacité
 
 - Une zone accepte `max_drones` drones (1 par défaut).
 - Le départ et l'arrivée sont infinis.
-- Un lien accepte `max_link_capacity` traversées simultanées (1 par défaut).
-- Deux traversées opposées comptent pour deux.
+- Un lien accepte `max_link_capacity` traversées (1 par défaut).
+- Deux sens opposés comptent pour deux.
 - Les départs libèrent la place dans le même tour.
-- Un transit `restricted` réserve une place dans la destination pour le tour
-  suivant.
+- Un transit `restricted` réserve une place pour son arrivée.
 
-## Animation graphique
+## Pourquoi un tourniquet pour les routes ?
 
-Les deux backends graphiques partagent `ScreenLayout`, `GuiColors` et
-`DroneTransition` :
+Tous les drones ne doivent pas prendre le même chemin, sinon ils font la
+queue. On calcule quelques routes courtes (au plus un tour de plus que la
+meilleure), puis :
 
-1. au début du tour, chaque drone a une position de départ ;
-2. le `TurnRecord` indique son mouvement (`MOVE`, `TRANSIT` ou `ARRIVE`) ;
-3. la position est interpolée pendant `--turn-delay` secondes ;
-4. un transit `restricted` va d'abord au milieu de la connexion, puis à la
-   zone d'arrivée au tour suivant.
-
-Pygame et Raylib ne sont importés que si `--gui` les sélectionne. Si aucune
-fenêtre ne peut s'ouvrir, `--gui auto` bascule sur le tableau de bord terminal.
-
-## Lancer avec uv
-
-```bash
-uv sync --extra gui --extra dev
-uv run --extra gui fly-in data/maps/medium/priority.txt --gui pygame
-uv run --extra gui fly-in data/maps/medium/priority.txt --gui raylib
+```text
+D1 -> route 1
+D2 -> route 2
+D3 -> route 3
+D4 -> route 1
+...
 ```
 
-Le Makefile enveloppe ces commandes et force `.venv` et `.uv-cache` dans le
-projet :
+C'est très simple, et cela donne 44 tours sur la carte challenger, sous le
+record de 45.
 
-```bash
-make run
-make run-pygame
-make run-raylib
-make run-terminal
+## La carte challenger
+
+La carte challenger est très large (x de 0 à 23, y de -2 à 2) et contient
+beaucoup de zones. Pour qu'elle ne soit pas un simple ruban :
+
+- la fenêtre par défaut est 1800x950 ;
+- les axes x et y sont étirés séparément pour les cartes très larges ;
+- les noms sont abrégés : `maze_loop1` devient `ml1` ;
+- le tableau de bord terminal garde les noms complets.
+
+## `sys.argv` au lieu d'argparse
+
+`main.py` lit les arguments avec `sys.argv` :
+
+```text
+fly-in <carte> --gui pygame --turn-delay 0.3
 ```
 
-## Pourquoi un scheduler glouton ?
+Le parser accepte aussi `-` pour lire la carte sur `sys.stdin` :
 
-Trouver le planning optimal est un problème difficile (proche d'un flow
-multi-agents). Le projet utilise une heuristique simple et rapide :
-
-- traiter d'abord les drones proches de l'arrivée ;
-- accepter un mouvement seulement si toutes les capacités sont respectées ;
-- réserver les arrivées `restricted` ;
-- détecter les blocages.
-
-C'est suffisant pour les cartes fournies et facile à expliquer en review.
-Les pistes d'amélioration sont dans le README.
+```bash
+cat map.txt | fly-in - --gui none
+```
 
 ## Modifier le projet
 
-- **Nouveau type de zone** : ajouter une valeur dans `ZoneType`, puis adapter
-  `Zone.entry_cost` et éventuellement le visualiseur.
-- **Nouvelle politique de priorité** : ajouter une valeur dans
-  `SimulationConfig.priority_policy` et une branche dans
-  `Scheduler._priority_key`.
-- **Nouveau visualiseur** : implémenter `Visualizer` (ou hériter de
-  `PygameVisualizer`/`RaylibVisualizer`) et l'injecter dans `Application`.
-- **Nouvel algorithme de pathfinding** : implémenter `PathfindingStrategy`
-  et le passer à `Pathfinder`.
+- **Nouveau type de zone** : ajouter une valeur dans `ZoneType` et adapter
+  `Zone.entry_cost`.
+- **Nouvelle priorité** : ajouter une politique dans `Scheduler._priority`.
+- **Nouveau visualiseur** : implémenter `Visualizer` et l'injecter dans
+  `Application`.
+- **Nouvel algorithme de chemin** : modifier `Pathfinder.shortest`.

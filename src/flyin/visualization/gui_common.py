@@ -21,15 +21,17 @@ import sys
 from dataclasses import dataclass
 
 from flyin.errors import GuiUnavailable
-from flyin.models.core import (
+from flyin.models import (
     ActionKind,
     Connection,
     DroneState,
+    DroneSnapshot,
     Graph,
+    RenderState,
+    TurnRecord,
     Zone,
     ZoneType,
 )
-from flyin.models.values import DroneSnapshot, RenderState, TurnRecord
 
 Point = tuple[float, float]
 RGB = tuple[int, int, int]
@@ -180,7 +182,21 @@ class ScreenLayout:
         span_y = max(1, max_y - min_y)
         available_x = max(1, width - 2 * margin)
         available_y = max(1, height - top - bottom)
-        scale = min(available_x / span_x, available_y / span_y, 120.0)
+
+        # Une carte très large (challenger) serait réduite à un mince
+        # ruban si on gardait le même facteur d'échelle en x et en y.
+        # On étire donc les deux axes séparément pour les cartes larges.
+        if (
+            span_x >= 10
+            and len(zones) > 15
+            and span_x / span_y > 2.5
+        ):
+            scale_x = available_x / span_x
+            scale_y = available_y / span_y
+        else:
+            scale_x = min(available_x / span_x, available_y / span_y, 200.0)
+            scale_y = scale_x
+
         center_x = (min_x + max_x) / 2.0
         center_y = (min_y + max_y) / 2.0
         self._center = (
@@ -188,13 +204,15 @@ class ScreenLayout:
             top + available_y / 2.0,
         )
         self._map_center = (center_x, center_y)
-        self._scale = scale
+        self._scale_x = scale_x
+        self._scale_y = scale_y
+        self._radius = max(10.0, min(22.0, min(scale_x, scale_y) * 0.35))
 
     def zone_point(self, zone: Zone) -> Point:
         """Position écran du centre d'une zone."""
         return (
-            self._center[0] + (zone.x - self._map_center[0]) * self._scale,
-            self._center[1] - (zone.y - self._map_center[1]) * self._scale,
+            self._center[0] + (zone.x - self._map_center[0]) * self._scale_x,
+            self._center[1] - (zone.y - self._map_center[1]) * self._scale_y,
         )
 
     def connection_midpoint(self, connection: Connection) -> Point:
@@ -213,8 +231,29 @@ class ScreenLayout:
     def zone_radius(self, zone: Zone) -> float:
         """Rayon visuel d'une zone."""
         if zone.role.value in ("start", "end"):
-            return 28.0
-        return 22.0
+            return self._radius + 4.0
+        return self._radius
+
+    def short_name(self, zone: Zone, limit: int = 10) -> str:
+        """Retourne un nom court et lisible.
+
+        Pour ``maze_trap_a1``, on garde les initiales et le numéro :
+        ``mta1``. Pour ``start``, on garde ``start``.
+        """
+        if zone.role.value == "start":
+            return "start"
+        if zone.role.value == "end":
+            return "goal"
+        parts = zone.name.split("_")
+        if len(parts) > 1:
+            letters = "".join(part[0] for part in parts if part)
+            digits = "".join(
+                char for char in parts[-1] if char.isdigit()
+            )
+            label = letters + digits
+            if len(label) >= 2:
+                return label
+        return zone.name[:limit]
 
     def route_points(self, snapshot: DroneSnapshot) -> tuple[Point, ...]:
         """Points écran de l'itinéraire d'un drone."""
@@ -280,7 +319,8 @@ def build_transitions(
             elif move.kind is ActionKind.ARRIVE:
                 if move.connection is not None:
                     start = layout.connection_midpoint(move.connection)
-                target = layout.zone_point(move.to_zone) if move.to_zone else target
+                if move.to_zone is not None:
+                    target = layout.zone_point(move.to_zone)
         transitions.append(
             DroneTransition(
                 drone_id=snapshot.drone_id,

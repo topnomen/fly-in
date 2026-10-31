@@ -15,8 +15,8 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from flyin.errors import GuiUnavailable
-from flyin.models.core import DroneState, ZoneType
-from flyin.models.values import RenderState, TurnRecord
+from flyin.models import DroneState, ZoneType
+from flyin.models import RenderState, TurnRecord
 from flyin.visualization.base import Visualizer
 from flyin.visualization.gui_common import (
     DELIVERED_OFFSETS,
@@ -32,7 +32,7 @@ from flyin.visualization.gui_common import (
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 if TYPE_CHECKING:
-    from flyin.simulation.engine import SimulationResult
+    from flyin.simulation import SimulationResult
 
 
 class PygameVisualizer(Visualizer):
@@ -41,8 +41,8 @@ class PygameVisualizer(Visualizer):
     def __init__(
         self,
         *,
-        width: int = 1000,
-        height: int = 700,
+        width: int = 1800,
+        height: int = 950,
         turn_delay: float = 0.55,
         title: str = "Fly-in",
     ) -> None:
@@ -272,7 +272,8 @@ class PygameVisualizer(Visualizer):
                 if connection.label in active
                 else GuiColors.edge
             )
-            self._line(first, second, color, 4 if connection.label in active else 2)
+            width = 4 if connection.label in active else 2
+            self._line(first, second, color, width)
             if connection.max_link_capacity > 1:
                 middle = self._layout.connection_midpoint(connection)
                 self._text(
@@ -305,13 +306,6 @@ class PygameVisualizer(Visualizer):
                     GuiColors.red,
                     3,
                 )
-            self._text(
-                zone.name,
-                (point[0], point[1] - 3),
-                19,
-                GuiColors.background,
-                center=True,
-            )
             if zone.role.value == "end":
                 occupancy = state.delivered
             else:
@@ -319,15 +313,28 @@ class PygameVisualizer(Visualizer):
             capacity = "inf" if zone.capacity is None else str(zone.capacity)
             label = f"{occupancy}/{capacity}"
             if zone.zone_type is ZoneType.PRIORITY:
-                label = f"PRIO {label}"
+                label = f"P {label}"
             elif zone.zone_type is ZoneType.RESTRICTED:
-                label = f"RESTR {label}"
+                label = f"R {label}"
             elif zone.zone_type is ZoneType.BLOCKED:
-                label = "BLOQUÉ"
+                label = "X"
+
+            # On alterne les étiquettes au-dessus et en dessous des zones :
+            # sur la carte challenger, les zones sont très nombreuses.
+            above = (zone.x + zone.y) % 2 == 0
+            name_y = point[1] - radius - 8 if above else point[1] + radius + 8
+            info_y = point[1] + radius + 8 if above else point[1] - radius - 18
+            self._text(
+                self._layout.short_name(zone),
+                (point[0], name_y),
+                12,
+                GuiColors.text,
+                center=True,
+            )
             self._text(
                 label,
-                (point[0], point[1] + radius + 14),
-                15,
+                (point[0], info_y),
+                11,
                 GuiColors.muted,
                 center=True,
             )

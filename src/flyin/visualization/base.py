@@ -15,10 +15,10 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from flyin.models.values import RenderState, TurnRecord
+from flyin.models import RenderState, TurnRecord
 
 if TYPE_CHECKING:
-    from flyin.simulation.engine import SimulationResult
+    from flyin.simulation import SimulationResult
 
 
 class Visualizer(ABC):

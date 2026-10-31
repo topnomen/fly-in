@@ -1,8 +1,7 @@
-D1-B D2-A
-D1-D D4-B
-D1-E D2-D D5-A
-D2-E D4-D
-D3-A D4-E D5-D
-D3-A-C D5-E
-D3-C
-D3-E
+D1-fast_junction D2-start-slow_path1
+D1-fast_path D2-slow_path1 D3-fast_junction
+D1-merge_point D2-slow_path2 D3-fast_path D4-start-slow_path1 D5-fast_junction
+D1-goal D2-merge_point D3-merge_point D4-slow_path1 D5-fast_path
+D2-goal D3-goal D4-slow_path2 D5-merge_point
+D4-merge_point D5-goal
+D4-goal

@@ -1,0 +1,305 @@
+"""Socle commun aux visualiseurs Pygame et Raylib.
+
+Les deux bibliothèques dessinent avec des API différentes, mais elles ont
+besoin des mêmes informations :
+
+- une projection des coordonnées de la carte vers l'écran ;
+- une couleur par type de zone ;
+- une couleur stable par drone ;
+- une interpolation entre la position de départ et la position d'arrivée
+  d'un tour, pour voir le drone « voler » d'un point à l'autre.
+
+Ce module ne dépend ni de Pygame ni de Raylib. Il ne doit donc jamais être
+importé par le cœur de la simulation.
+"""
+
+from __future__ import annotations
+
+import colorsys
+import os
+import sys
+from dataclasses import dataclass
+
+from flyin.errors import GuiUnavailable
+from flyin.models.core import (
+    ActionKind,
+    Connection,
+    DroneState,
+    Graph,
+    Zone,
+    ZoneType,
+)
+from flyin.models.values import DroneSnapshot, RenderState, TurnRecord
+
+Point = tuple[float, float]
+RGB = tuple[int, int, int]
+
+# Petits décalages pour éviter que les drones livrés se superposent sur
+# l'arrivée. Les valeurs sont en pixels.
+DELIVERED_OFFSETS: tuple[Point, ...] = (
+    (0.0, -34.0),
+    (34.0, 0.0),
+    (0.0, 34.0),
+    (-34.0, 0.0),
+    (24.0, -24.0),
+    (24.0, 24.0),
+    (-24.0, 24.0),
+    (-24.0, -24.0),
+)
+
+_NAMED_COLORS: dict[str, RGB] = {
+    "red": (230, 70, 70),
+    "green": (70, 210, 120),
+    "blue": (70, 140, 240),
+    "yellow": (240, 210, 70),
+    "cyan": (70, 210, 220),
+    "magenta": (225, 80, 190),
+    "orange": (245, 160, 60),
+    "gray": (130, 135, 145),
+    "grey": (130, 135, 145),
+    "white": (230, 235, 245),
+    "black": (25, 27, 35),
+}
+
+
+def ensure_display() -> None:
+    """Vérifie qu'un serveur graphique semble disponible.
+
+    Sur Linux, sans ``DISPLAY`` ni ``WAYLAND_DISPLAY``, ouvrir une fenêtre
+    échoue. On préfère lever une erreur claire avant d'initialiser la
+    bibliothèque, plutôt que de laisser un message obscur ou un crash.
+    """
+    if sys.platform.startswith("linux"):
+        if not os.environ.get("DISPLAY") and not os.environ.get(
+            "WAYLAND_DISPLAY"
+        ):
+            raise GuiUnavailable(
+                "aucun affichage détecté "
+                "(DISPLAY et WAYLAND_DISPLAY sont absents)"
+            )
+
+
+def lerp(start: Point, end: Point, ratio: float) -> Point:
+    """Interpole linéairement entre deux points."""
+    return (
+        start[0] + (end[0] - start[0]) * ratio,
+        start[1] + (end[1] - start[1]) * ratio,
+    )
+
+
+def smoothstep(ratio: float) -> float:
+    """Adoucit le début et la fin de l'animation."""
+    clamped = max(0.0, min(1.0, ratio))
+    return clamped * clamped * (3.0 - 2.0 * clamped)
+
+
+class GuiColors:
+    """Couleurs RGB communes aux deux interfaces graphiques."""
+
+    background: RGB = (18, 20, 28)
+    panel: RGB = (28, 31, 42)
+    panel_border: RGB = (60, 68, 88)
+    text: RGB = (230, 235, 245)
+    muted: RGB = (150, 160, 180)
+    edge: RGB = (78, 88, 108)
+    edge_active: RGB = (245, 205, 80)
+    start: RGB = (65, 145, 245)
+    end: RGB = (225, 80, 190)
+    normal: RGB = (205, 210, 220)
+    priority: RGB = (70, 210, 120)
+    restricted: RGB = (245, 165, 60)
+    blocked: RGB = (100, 105, 115)
+    white: RGB = (245, 248, 255)
+    red: RGB = (230, 70, 70)
+    green: RGB = (70, 210, 120)
+
+    @staticmethod
+    def zone_fill(zone: Zone) -> RGB:
+        """Couleur de remplissage d'une zone."""
+        if zone.color:
+            named = _NAMED_COLORS.get(zone.color.lower())
+            if named is not None:
+                return named
+        if zone.role.value == "start":
+            return GuiColors.start
+        if zone.role.value == "end":
+            return GuiColors.end
+        if zone.zone_type is ZoneType.PRIORITY:
+            return GuiColors.priority
+        if zone.zone_type is ZoneType.RESTRICTED:
+            return GuiColors.restricted
+        if zone.zone_type is ZoneType.BLOCKED:
+            return GuiColors.blocked
+        return GuiColors.normal
+
+    @staticmethod
+    def drone(drone_id: int) -> RGB:
+        """Couleur stable et lisible pour un drone."""
+        hue = (drone_id * 0.618033988749895) % 1.0
+        red, green, blue = colorsys.hsv_to_rgb(hue, 0.72, 1.0)
+        return (
+            int(red * 255),
+            int(green * 255),
+            int(blue * 255),
+        )
+
+    @staticmethod
+    def with_alpha(color: RGB, alpha: int) -> tuple[int, int, int, int]:
+        """Ajoute un canal alpha à une couleur RGB."""
+        return (color[0], color[1], color[2], alpha)
+
+
+class ScreenLayout:
+    """Projette les coordonnées de la carte dans la fenêtre.
+
+    Les coordonnées du fichier peuvent être négatives, très grandes ou
+    toutes alignées. La projection garde les proportions et centre le
+    réseau dans une zone utile de l'écran.
+    """
+
+    def __init__(
+        self,
+        graph: Graph,
+        width: int,
+        height: int,
+        *,
+        margin: int = 80,
+        top: int = 115,
+        bottom: int = 80,
+    ) -> None:
+        self.graph = graph
+        self.width = width
+        self.height = height
+        self.margin = margin
+        zones = graph.zones()
+        xs = [zone.x for zone in zones]
+        ys = [zone.y for zone in zones]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+        span_x = max(1, max_x - min_x)
+        span_y = max(1, max_y - min_y)
+        available_x = max(1, width - 2 * margin)
+        available_y = max(1, height - top - bottom)
+        scale = min(available_x / span_x, available_y / span_y, 120.0)
+        center_x = (min_x + max_x) / 2.0
+        center_y = (min_y + max_y) / 2.0
+        self._center = (
+            margin + available_x / 2.0,
+            top + available_y / 2.0,
+        )
+        self._map_center = (center_x, center_y)
+        self._scale = scale
+
+    def zone_point(self, zone: Zone) -> Point:
+        """Position écran du centre d'une zone."""
+        return (
+            self._center[0] + (zone.x - self._map_center[0]) * self._scale,
+            self._center[1] - (zone.y - self._map_center[1]) * self._scale,
+        )
+
+    def connection_midpoint(self, connection: Connection) -> Point:
+        """Position écran du milieu d'une connexion."""
+        first = self.zone_point(connection.zone_a)
+        second = self.zone_point(connection.zone_b)
+        return ((first[0] + second[0]) / 2, (first[1] + second[1]) / 2)
+
+    def connection_by_label(self, label: str) -> Connection | None:
+        """Retrouve une connexion par son libellé."""
+        for connection in self.graph.connections():
+            if connection.label == label:
+                return connection
+        return None
+
+    def zone_radius(self, zone: Zone) -> float:
+        """Rayon visuel d'une zone."""
+        if zone.role.value in ("start", "end"):
+            return 28.0
+        return 22.0
+
+    def route_points(self, snapshot: DroneSnapshot) -> tuple[Point, ...]:
+        """Points écran de l'itinéraire d'un drone."""
+        return tuple(self.zone_point(zone) for zone in snapshot.route.zones)
+
+
+def target_point(snapshot: DroneSnapshot, layout: ScreenLayout) -> Point:
+    """Position visuelle d'un drone après le tour.
+
+    Un drone dans une zone est au centre de la zone. Un drone en vol est au
+    milieu de sa connexion. Un drone livré est posé sur l'arrivée.
+    """
+    if snapshot.zone_name is not None:
+        return layout.zone_point(layout.graph.zone(snapshot.zone_name))
+    if snapshot.in_flight_on is not None:
+        connection = layout.connection_by_label(snapshot.in_flight_on)
+        if connection is not None:
+            return layout.connection_midpoint(connection)
+    return layout.zone_point(layout.graph.end)
+
+
+@dataclass(frozen=True, slots=True)
+class DroneTransition:
+    """Déplacement visuel d'un drone pendant un tour."""
+
+    drone_id: int
+    start: Point
+    end: Point
+    color: RGB
+    label: str
+    state: DroneState
+    remaining_cost: int
+    route_points: tuple[Point, ...]
+
+    def position(self, ratio: float) -> Point:
+        """Position interpolée à un instant donné."""
+        return lerp(self.start, self.end, smoothstep(ratio))
+
+
+def build_transitions(
+    state: RenderState, record: TurnRecord, layout: ScreenLayout
+) -> tuple[DroneTransition, ...]:
+    """Construit les animations d'un tour.
+
+    Pour un mouvement normal, le drone part de sa zone et va vers la zone
+    d'arrivée. Pour un départ restricted, il va vers le milieu de la
+    connexion. Pour une arrivée restricted, il part du milieu de la connexion
+    et va vers la zone.
+    """
+    moves = {move.drone_id: move for move in record.moves}
+    transitions: list[DroneTransition] = []
+    for snapshot in state.drones:
+        target = target_point(snapshot, layout)
+        start = target
+        move = moves.get(snapshot.drone_id)
+        if move is not None:
+            if move.kind is ActionKind.MOVE:
+                start = layout.zone_point(move.from_zone)
+            elif move.kind is ActionKind.TRANSIT:
+                start = layout.zone_point(move.from_zone)
+                if move.connection is not None:
+                    target = layout.connection_midpoint(move.connection)
+            elif move.kind is ActionKind.ARRIVE:
+                if move.connection is not None:
+                    start = layout.connection_midpoint(move.connection)
+                target = layout.zone_point(move.to_zone) if move.to_zone else target
+        transitions.append(
+            DroneTransition(
+                drone_id=snapshot.drone_id,
+                start=start,
+                end=target,
+                color=GuiColors.drone(snapshot.drone_id),
+                label=f"D{snapshot.drone_id}",
+                state=snapshot.state,
+                remaining_cost=snapshot.remaining_cost,
+                route_points=layout.route_points(snapshot),
+            )
+        )
+    return tuple(transitions)
+
+
+def drone_state_text(snapshot: DroneSnapshot) -> str:
+    """Texte court décrivant l'état d'un drone."""
+    if snapshot.state is DroneState.DELIVERED:
+        return "livré"
+    if snapshot.state is DroneState.IN_FLIGHT:
+        return "en vol"
+    return "en zone"

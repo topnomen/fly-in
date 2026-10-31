@@ -1,0 +1,2 @@
+[console_scripts]
+fly-in = flyin.main:main

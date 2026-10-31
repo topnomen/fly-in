@@ -1,0 +1,311 @@
+================================================================================================
+FLY-IN  map=priority.txt  turn=00  status=RUNNING
+livrés 0/5   mouvements 0   attentes 0   en vol 0   temps 0.000s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=5  drones=D1 D2 D3 D4 D5
+  E E                    cap=∞  occ=0  drones=—
+  • A                    cap=1  occ=0  drones=—
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=0  drones=—
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  S        zone       next=B     reste=3  attente=0  ●S>·B>·D>·E
+  D2  S        zone       next=A     reste=3  attente=0  ●S>·A>·D>·E
+  D3  S        zone       next=A     reste=4  attente=0  ●S>·A>·C>·E
+  D4  S        zone       next=B     reste=3  attente=0  ●S>·B>·D>·E
+  D5  S        zone       next=A     reste=3  attente=0  ●S>·A>·D>·E
+------------------------------------------------------------------------------------------------
+T00  (départ)
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=01  status=RUNNING
+livrés 0/5   mouvements 2   attentes 3   en vol 0   temps 0.000s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=3  drones=D3 D4 D5
+  E E                    cap=∞  occ=0  drones=—
+  • A                    cap=1  occ=1  drones=D2
+  ★ B                    cap=2  occ=1  drones=D1
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=0  drones=—
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  B        zone       next=D     reste=2  attente=0  ✓S>●B>·D>·E
+  D2  A        zone       next=D     reste=2  attente=0  ✓S>●A>·D>·E
+  D3  S        zone       next=A     reste=4  attente=1  ●S>·A>·C>·E
+  D4  S        zone       next=B     reste=3  attente=1  ●S>·B>·D>·E
+  D5  S        zone       next=A     reste=3  attente=1  ●S>·A>·D>·E
+------------------------------------------------------------------------------------------------
+T01  D1-B D2-A
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=02  status=RUNNING
+livrés 0/5   mouvements 4   attentes 6   en vol 0   temps 0.000s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=2  drones=D3 D5
+  E E                    cap=∞  occ=0  drones=—
+  • A                    cap=1  occ=1  drones=D2
+  ★ B                    cap=2  occ=1  drones=D4
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=1  drones=D1
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  D        zone       next=E     reste=1  attente=0  ✓S>✓B>●D>·E
+  D2  A        zone       next=D     reste=2  attente=1  ✓S>●A>·D>·E
+  D3  S        zone       next=A     reste=4  attente=2  ●S>·A>·C>·E
+  D4  B        zone       next=D     reste=2  attente=0  ✓S>●B>·D>·E
+  D5  S        zone       next=A     reste=3  attente=2  ●S>·A>·D>·E
+------------------------------------------------------------------------------------------------
+T02  D1-D D4-B
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=03  status=RUNNING
+livrés 1/5   mouvements 7   attentes 8   en vol 0   temps 0.000s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=1  drones=D3
+  E E                    cap=∞  occ=1  drones=—
+  • A                    cap=1  occ=1  drones=D5
+  ★ B                    cap=2  occ=1  drones=D4
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=1  drones=D2
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  D        zone       next=E     reste=1  attente=0  ✓S>✓A>●D>·E
+  D3  S        zone       next=A     reste=4  attente=3  ●S>·A>·C>·E
+  D4  B        zone       next=D     reste=2  attente=1  ✓S>●B>·D>·E
+  D5  A        zone       next=D     reste=2  attente=0  ✓S>●A>·D>·E
+------------------------------------------------------------------------------------------------
+T03  D1-E D2-D D5-A
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=04  status=RUNNING
+livrés 2/5   mouvements 9   attentes 10   en vol 0   temps 0.001s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=1  drones=D3
+  E E                    cap=∞  occ=2  drones=—
+  • A                    cap=1  occ=1  drones=D5
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=1  drones=D4
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D3  S        zone       next=A     reste=4  attente=4  ●S>·A>·C>·E
+  D4  D        zone       next=E     reste=1  attente=0  ✓S>✓B>●D>·E
+  D5  A        zone       next=D     reste=2  attente=1  ✓S>●A>·D>·E
+------------------------------------------------------------------------------------------------
+T04  D2-E D4-D
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=05  status=RUNNING
+livrés 3/5   mouvements 12   attentes 10   en vol 0   temps 0.001s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=0  drones=—
+  E E                    cap=∞  occ=3  drones=—
+  • A                    cap=1  occ=1  drones=D3
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=1  drones=D5
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D3  A        zone       next=C     reste=3  attente=0  ✓S>●A>·C>·E
+  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D5  D        zone       next=E     reste=1  attente=0  ✓S>✓A>●D>·E
+------------------------------------------------------------------------------------------------
+T05  D3-A D4-E D5-D
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=06  status=RUNNING
+livrés 4/5   mouvements 14   attentes 10   en vol 1   temps 0.001s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=0  drones=—
+  E E                    cap=∞  occ=4  drones=—
+  • A                    cap=1  occ=0  drones=—
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=0  drones=—  réservé=1
+  • D                    cap=1  occ=0  drones=—
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              1/1  en vol: 3→T7
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D3  A-C      vol (T7)   next=C     reste=3  attente=0  ✓S>●A>·C>·E
+  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+------------------------------------------------------------------------------------------------
+T06  D3-A-C D5-E
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=07  status=RUNNING
+livrés 4/5   mouvements 15   attentes 10   en vol 0   temps 0.001s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=0  drones=—
+  E E                    cap=∞  occ=4  drones=—
+  • A                    cap=1  occ=0  drones=—
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=1  drones=D3
+  • D                    cap=1  occ=0  drones=—
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D3  C        zone       next=E     reste=1  attente=0  ✓S>✓A>●C>·E
+  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+------------------------------------------------------------------------------------------------
+T07  D3-C
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+================================================================================================
+FLY-IN  map=priority.txt  turn=08  status=RUNNING
+livrés 5/5   mouvements 16   attentes 10   en vol 0   temps 0.001s
+------------------------------------------------------------------------------------------------
+ZONES
+  S S                    cap=∞  occ=0  drones=—
+  E E                    cap=∞  occ=5  drones=—
+  • A                    cap=1  occ=0  drones=—
+  ★ B                    cap=2  occ=0  drones=—
+  ⚠ C                    cap=1  occ=0  drones=—
+  • D                    cap=1  occ=0  drones=—
+  ✖ X                    cap=—  occ=0  drones=—
+------------------------------------------------------------------------------------------------
+LIENS
+  S-A              0/1
+  S-B              0/1
+  A-D              0/1
+  B-D              0/1
+  A-C              0/1
+  B-C              0/1
+  D-E              0/1
+  C-E              0/1
+  A-X              bloqué
+------------------------------------------------------------------------------------------------
+DRONES
+  D1  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D2  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+  D3  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓C>●E
+  D4  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓B>✓D>●E
+  D5  —        livré ✓    next=—     reste=0  attente=0  ✓S>✓A>✓D>●E
+------------------------------------------------------------------------------------------------
+T08  D3-E
+================================================================================================
+Légende : S départ, E arrivée, ★ priority, ⚠ restricted, ✖ blocked, ● position, ✓ visité, ⇢ en vol
+
+=== SUCCÈS ===
+tours=8 livrés=5 mouvements=16 attentes=10 tours_moy=5.20
+temps réel : 0.0009s
+

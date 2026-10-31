@@ -2,144 +2,99 @@
 
 # Fly-in
 
-Fly-in is a drone routing simulator written in Python. A fleet of drones
-starts on a `start_hub` and must reach an `end_hub` through a network of
-connected zones. Drones move simultaneously, zone and link capacities must be
-respected, and the goal is to finish in as few turns as possible.
+Fly-in is a drone routing simulator written in Python. Drones start on a
+`start_hub`, travel through connected zones, and must all reach the `end_hub`
+in as few turns as possible. Zone capacities, link capacities and
+`restricted` transits are respected.
 
-The code is intentionally simple:
+The code is written for beginners:
 
 - no graph library;
-- no `argparse` — command-line arguments are read with `sys.argv`;
-- one small module per job (models, parser, pathfinding, simulation);
-- French docstrings in the code, English README.
+- no `argparse` — arguments are read with `sys.argv`;
+- only one small module per job;
+- **pydantic** validates map fields and drone asset configuration;
+- French docstrings in the code;
+- a package `src` so `uv run python3 -m src ...` works.
 
-## What the program does
+## Only two arguments
 
-- parses the map format of the subject;
-- validates zones, connections, capacities and metadata;
-- finds short paths with Dijkstra;
-- distributes drones over a few short routes;
-- simulates every turn with zone capacity, link capacity and `restricted`
-  transit rules;
-- writes the mandatory output (`D1-zone`, `D1-connection`);
-- displays the simulation with **Pygame**, **Raylib** or a terminal dashboard.
-
-## Rules used
-
-- `normal`: entry costs 1 turn.
-- `priority`: entry costs 1 turn and is preferred when two paths have the
-  same cost.
-- `restricted`: entry costs 2 turns. The drone spends one turn on the
-  connection, then arrives in the zone on the next turn. The arrival turn is
-  consumed.
-- `blocked`: impossible to enter.
-- `start_hub` and `end_hub` have unlimited capacity.
-- A zone has capacity `max_drones` (default 1).
-- A connection has capacity `max_link_capacity` (default 1).
-- Two opposite movements on the same link count as two uses.
-- Drones leaving a zone free its place in the same turn.
-
-The connection occupancy of a `restricted` transit is configurable:
+The program accepts exactly what the subject needs:
 
 ```text
---link-occupancy 1   # default: connection used on the launch turn
---link-occupancy 2   # conservative: also used on the arrival turn
+python3 -m src <carte> [--gui pygame|raylib]
 ```
+
+- `<carte>`: the map file (required);
+- `--gui pygame` or `--gui raylib`: graphics backend (optional, Pygame by
+  default).
+
+There is no option for speed, window size, output file, etc. These settings
+are fixed in `src/flyin/main.py`.
 
 ## Install with uv
 
 Requirements: Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# Pygame + Raylib + flake8 + mypy
-make install
+make install            # uv sync --extra gui --extra dev
+```
 
-# or directly
+Or directly:
+
+```bash
 uv sync --extra gui --extra dev
 ```
 
-Only one graphical backend is required:
-
-```bash
-uv sync --extra pygame --extra dev
-uv sync --extra raylib --extra dev
-```
-
-The core simulator has no third-party dependency. It can also run with the
-system Python:
-
-```bash
-PYTHONPATH=src python3 -m flyin data/maps/easy/01_linear_path.txt --gui none
-```
+The core simulator uses pydantic for input validation. The graphical views
+use Pygame or Raylib.
 
 ## Run
 
 ```bash
-# Opens a graphical window automatically (Pygame first, then Raylib)
+# Default: Pygame
 make run
-
-# Other maps
 make run MAP=data/maps/medium/03_priority_puzzle.txt
-make run MAP=data/maps/challenger/01_the_impossible_dream.txt
 
-# Shortcut for the challenger
+# Choose the backend
+make run-pygame MAP=data/maps/easy/01_linear_path.txt
+make run-raylib MAP=data/maps/easy/01_linear_path.txt
+
+# Challenger shortcut
 make run-challenger
-
-# Force one backend
-make run-pygame MAP=data/maps/challenger/01_the_impossible_dream.txt
-make run-raylib MAP=data/maps/hard/03_ultimate_challenge.txt
-
-# Terminal dashboard, no GUI
-make run-terminal MAP=data/maps/medium/02_circular_loop.txt
-
-# Mandatory output only
-make run-plain MAP=data/maps/easy/02_simple_fork.txt
 ```
 
-Direct `uv` commands:
+Direct commands with the `src` package:
 
 ```bash
-uv run --extra gui fly-in data/maps/medium/03_priority_puzzle.txt --gui pygame
-uv run --extra gui fly-in data/maps/medium/03_priority_puzzle.txt --gui raylib
-uv run --extra gui fly-in data/maps/challenger/01_the_impossible_dream.txt
+uv run python3 -m src data/maps/easy/01_linear_path.txt
+uv run python3 -m src data/maps/easy/01_linear_path.txt --gui pygame
+uv run python3 -m src data/maps/challenger/01_the_impossible_dream.txt --gui raylib
 ```
 
-If your shell exports `UV_CACHE_DIR` or `UV_PROJECT_ENVIRONMENT` to a
-read-only path, prefix with the project-local paths:
+If `uv` uses a read-only cache in your shell, use the project paths:
 
 ```bash
 UV_CACHE_DIR=.uv-cache UV_PROJECT_ENVIRONMENT=.venv \
-    uv run --extra gui fly-in data/maps/easy/01_linear_path.txt
+    uv run python3 -m src data/maps/easy/01_linear_path.txt
 ```
 
-The Makefile does that automatically.
+The Makefile does this automatically.
 
-The map can be read from stdin with `-`:
+If no graphical window can be opened, the terminal dashboard is used. Close a
+graphical window with `ESC`; `SPACE` pauses.
 
-```bash
-cat data/maps/easy/01_linear_path.txt | \
-    uv run --extra gui fly-in - --gui none
-```
+## Fixed settings
 
-## Possible options
+These values are constants in `src/flyin/main.py`, not command-line options:
 
-| Option | Effect |
+| Setting | Value |
 |---|---|
-| `--gui auto\|pygame\|raylib\|none` | choose the graphical backend |
-| `--turn-delay SECONDS` | duration of one animated turn (default 0.55) |
-| `--width N`, `--height N` | window size (default 1800x950) |
-| `--visual` | terminal dashboard on `stderr` |
-| `--no-color` | disable terminal colours |
-| `--animate` | animate the terminal dashboard |
-| `--delay SECONDS` | delay between terminal frames |
-| `--output FILE` | write movements to a file |
-| `--max-turns N` | safety limit |
-| `--stall-limit N` | idle turns before a deadlock error |
-| `--link-occupancy 1\|2` | restricted connection occupancy |
-| `--policy drain\|critical\|fifo` | scheduler priority |
-| `--debug` | print a Python traceback on unexpected errors |
-| `-h`, `--help` | show help |
+| window size | 1800 x 950 |
+| animation duration per turn | 0.55 s |
+| restricted link occupancy | 1 turn |
+| scheduler policy | drain (closest to goal first) |
+| maximum turns | 500 |
+| deadlock stall limit | 30 turns |
 
 ## Project structure
 
@@ -152,32 +107,38 @@ cat data/maps/easy/01_linear_path.txt | \
 ├── uv.toml
 ├── .flake8
 ├── .gitignore
-├── main.py                  # root shim: python3 main.py ...
-├── src/flyin/
-│   ├── main.py              # sys.argv, Application, GUI selection
-│   ├── models.py            # Zone, Connection, Graph, Route, Drone, Move
-│   ├── parser.py            # map parser (file or sys.stdin)
-│   ├── pathfinding.py       # Dijkstra and route allocation
-│   ├── simulation.py        # Scheduler, Simulation, Stats
-│   ├── output.py            # mandatory output
-│   ├── errors.py            # exceptions
-│   └── visualization/
-│       ├── base.py          # Visualizer, Null, Composite
-│       ├── terminal.py      # terminal dashboard
-│       ├── gui_common.py    # screen layout, colours, animation
-│       ├── pygame_view.py   # Pygame window
-│       └── raylib_view.py   # Raylib window
+├── main.py                  # optional root shim
+├── src/
+│   ├── __init__.py          # makes "src" a package
+│   ├── __main__.py          # python3 -m src
+│   └── flyin/
+│       ├── main.py          # sys.argv, Application, GUI choice
+│       ├── models.py        # Zone, Connection, Graph, Route, Drone
+│       ├── parser.py        # map parser
+│       ├── pathfinding.py   # Dijkstra + route allocation
+│       ├── simulation.py    # Scheduler, Simulation, Stats
+│       ├── output.py        # D1-zone output
+│       ├── errors.py        # exceptions
+│       └── visualization/
+│           ├── base.py
+│           ├── terminal.py
+│           ├── gui_common.py
+│           ├── pygame_view.py
+│           └── raylib_view.py
+├── assets/drones/
+│   ├── assets.json          # default image / per-drone images
+│   ├── default.png
+│   └── README.md
 ├── data/maps/
 │   ├── easy/
 │   ├── medium/
 │   ├── hard/
 │   └── challenger/
-├── tests/
-│   └── test_flyin.py
-├── tools/
-│   └── benchmark.py
+├── tests/test_flyin.py
+├── tools/benchmark.py
 └── docs/
     ├── ARCHITECTURE.md
+    ├── GUIDE.md               # beginner guide + Python 0-9 notions
     ├── pygame_preview.png
     ├── raylib_preview.png
     └── challenger_pygame_preview.png
@@ -187,23 +148,16 @@ cat data/maps/easy/01_linear_path.txt | \
 
 1. `models.py` — what a zone, a connection, a graph and a drone are.
 2. `parser.py` — how a text file becomes a graph.
-3. `pathfinding.py` — Dijkstra and the simple route distribution.
-4. `simulation.py` — the turn loop and the capacity checks.
-5. `main.py` — `sys.argv`, the application, GUI selection.
+3. `pathfinding.py` — Dijkstra and the route round-robin.
+4. `simulation.py` — the turn loop and capacity checks.
+5. `main.py` — `sys.argv`, the application, GUI choice.
 6. `visualization/` — only if you want to change the display.
 
 ## Algorithm
 
-### 1. Parse and validate
+### Dijkstra
 
-The parser reads a file (or `sys.stdin`), removes comments, checks the first
-line `nb_drones`, then reads zones and connections. It validates names,
-integer coordinates, zone types, positive capacities, duplicate connections
-and the existence of a path from start to end.
-
-### 2. Dijkstra
-
-Each edge costs the entry cost of its destination zone:
+Each edge costs the entry cost of its destination:
 
 ```text
 normal = 1, priority = 1, restricted = 2, blocked = forbidden
@@ -212,12 +166,11 @@ normal = 1, priority = 1, restricted = 2, blocked = forbidden
 The heap key is `(cost, -priority)`: minimum cost first, then the path with
 more `priority` zones. Complexity: `O((V + E) log V)`.
 
-### 3. A few routes, then round-robin
+### A few routes, then round-robin
 
-One shortest path would put every drone in the same queue. The pathfinder
-computes up to six routes, penalising edges already used, and keeps only
-routes at most one turn longer than the best one. The allocator assigns them
-in turn:
+The pathfinder computes up to six short routes, penalising edges already
+used, and keeps only routes at most one turn longer than the best one. The
+allocator assigns routes in turn:
 
 ```text
 D1 -> route 1
@@ -227,12 +180,10 @@ D4 -> route 1
 ...
 ```
 
-This is simple and works well on the provided maps. For the challenger map it
-gives **44 turns**, below the reference record of 45.
+This gives **44 turns** on the challenger map, below the reference record of
+45.
 
-### 4. Turn scheduling
-
-At each turn:
+### One turn
 
 1. drones in flight arrive;
 2. active drones are sorted by remaining cost (closest to the goal first);
@@ -242,25 +193,25 @@ At each turn:
 5. drones on the end zone are delivered.
 
 A `restricted` move reserves a place in the destination for the next turn.
-A drone that starts a transit is committed: it cannot wait on the connection.
+The drone cannot wait on the connection.
 
 ## Graphical visualisation
 
-`make run` opens a window automatically. Pygame is tried first, then Raylib.
-If neither can open a window, the terminal dashboard is used.
+`make run` opens Pygame by default. `--gui raylib` chooses Raylib. If the
+chosen backend is unavailable, the program tries the other one and falls back
+to the terminal dashboard.
 
-Both backends show:
+Both graphical backends show:
 
-- the graph with coloured zones and links;
-- drones moving from point to point at every turn;
-- `restricted` drones going first to the middle of the connection, then to
-  the destination on the next turn;
-- capacities, occupancy, turn number, delivered count and in-flight count;
+- zones and connections with colours;
+- drones moving point to point every turn;
+- `restricted` drones going to the middle of the connection, then to the
+  destination;
+- capacities, occupancy, turn, delivered count, in-flight count;
 - `SPACE` to pause, `ESC` to quit.
 
-The default window is **1800x950**, which keeps the challenger map readable.
-For a very wide map, the x and y axes are stretched separately so it does not
-become a thin horizontal strip. Zone labels are shortened automatically:
+The 1800x950 window keeps the challenger map readable. Wide maps use separate
+x/y scaling, and zone names are shortened:
 
 ```text
 maze_loop1 -> ml1
@@ -268,7 +219,30 @@ gate_hell1 -> gh1
 conv_restricted1 -> cr1
 ```
 
-The terminal dashboard keeps the full names.
+The terminal dashboard keeps full names.
+
+### Drone assets
+
+Images are optional. Put them in `assets/drones/`:
+
+```text
+assets/drones/default.png       # one image for all drones
+assets/drones/drone_1.png       # image for D1
+assets/drones/drone_2.png       # image for D2
+```
+
+Or edit `assets/drones/assets.json`:
+
+```json
+{
+  "default": "default.png",
+  "drones": {"1": "red.png", "2": "blue.png"}
+}
+```
+
+PNG, transparent background, square image (64x64 or 128x128 recommended). If
+an image is missing, the simulator draws a coloured circle. Full details are
+in `assets/drones/README.md`.
 
 ### Pygame preview
 
@@ -306,12 +280,9 @@ D1-goal D2-waypoint2
 D2-goal
 ```
 
-A turn without movement produces an empty line, which keeps the turn count
-visible. Waiting drones are not listed.
+A turn without movement writes an empty line. Waiting drones are not listed.
 
 ## Performance
-
-Results with the provided maps (`--link-occupancy 1`):
 
 | Map | Drones | Turns | Target |
 |---|---:|---:|---:|
@@ -330,20 +301,20 @@ Results with the provided maps (`--link-occupancy 1`):
 make bench
 ```
 
-The scheduler is a greedy heuristic. It is fast and valid on all provided
-maps, but it does not search the full schedule space.
-
 ## Tests and lint
 
 ```bash
-make test       # 15 unittest tests
+make test       # 17 unittest tests
 make lint       # flake8 + mypy
 make lint-strict
 ```
 
-The tests cover parsing errors, stdin parsing, Dijkstra, route alternatives,
-the exact linear output, the hard maze, the challenger map and the clean stop
-when the graphical window is closed.
+## Beginner guide
+
+A French guide explains the reading order, the Python 0-9 notions used, the
+pydantic models and the drone assets:
+
+[`docs/GUIDE.md`](docs/GUIDE.md)
 
 ## Resources
 
@@ -352,6 +323,7 @@ when the graphical window is closed.
 - uv: <https://docs.astral.sh/uv/>
 - Pygame: <https://www.pygame.org/docs/>
 - Raylib: <https://www.raylib.com/>
+- pydantic: <https://docs.pydantic.dev/>
 - mypy: <https://mypy.readthedocs.io/>
 - flake8: <https://flake8.pycqa.org/>
 - 42 Fly-in subject (version 1.6)
@@ -359,16 +331,12 @@ when the graphical window is closed.
 ## AI usage
 
 AI was used to discuss the architecture, review the rules, simplify the code,
-design the Pygame/Raylib views, and propose tests. The code was run, tested
-and explained as part of the project; the student remains responsible for
-understanding and modifying it during peer review.
+design the graphical views, and propose tests. The code was run and tested.
 
 ## Limitations
 
 - The scheduler is greedy, not optimal.
-- Graphical views need a display server; use `--gui none` on a headless
-  machine.
-- Raylib may print OpenGL/Mesa diagnostics on `stderr`; the mandatory
-  `stdout` stays clean.
-- The optional challenger record is reached (44 < 45) with the provided map,
-  but other adversarial maps may need a stronger planner.
+- Graphical views need a display server; otherwise the terminal dashboard is
+  used.
+- Raylib may print OpenGL diagnostics on `stderr`; the mandatory `stdout`
+  stays clean.

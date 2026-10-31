@@ -1,8 +1,8 @@
-"""Lecture d'une carte Fly-in.
+"""Lecture et validation d'une carte Fly-in.
 
-Le parser lit un fichier (ou ``sys.stdin`` si la source vaut ``-``), vérifie
-la syntaxe et construit un ``Graph``. En cas d'erreur, il lève ``ParseError``
-avec le numéro de ligne : le programme affiche un message clair.
+Le parser lit un fichier texte, vérifie la syntaxe et construit un ``Graph``.
+Il utilise **pydantic** pour valider les champs (nombres, noms, types,
+capacités), puis les dataclasses de ``models.py`` pour la simulation.
 
 Format attendu ::
 
@@ -11,15 +11,28 @@ Format attendu ::
     end_hub: goal 5 0
     hub: a 1 0 [zone=priority max_drones=2]
     connection: start-a [max_link_capacity=2]
+
+Exemple d'utilisation ::
+
+    parsed = Parser("data/maps/easy/01_linear_path.txt").parse()
+    graph = parsed.graph
+    print(parsed.drone_count)
 """
 
 from __future__ import annotations
 
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
+
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError as PydanticError,
+    field_validator,
+    model_validator,
+)
 
 from flyin.errors import GraphError, ParseError, ValidationError
 from flyin.models import (
@@ -31,8 +44,6 @@ from flyin.models import (
 )
 
 _NAME = re.compile(r"^[^\s#\-\[\]]+$")
-_INT = re.compile(r"^[+-]?\d+$")
-_POSITIVE = re.compile(r"^\d+$")
 _DIRECTIVE = re.compile(r"^([a-z_]+)\s*:\s*(.*)$")
 
 
@@ -42,23 +53,70 @@ class ParsedMap:
 
     graph: Graph
     drone_count: int
-    source: str
+    source: Path
+
+
+class ZoneInput(BaseModel):
+    """Champs d'une zone, validés par pydantic."""
+
+    name: str
+    x: int
+    y: int
+    kind: ZoneType = ZoneType.NORMAL
+    role: ZoneRole = ZoneRole.HUB
+    color: str | None = None
+    max_drones: int = Field(default=1, ge=1)
+
+    @field_validator("name")
+    @classmethod
+    def check_name(cls, value: str) -> str:
+        """Refuse les espaces, tirets et crochets dans un nom."""
+        if not _NAME.fullmatch(value):
+            raise ValueError(
+                "nom invalide (pas d'espace, de tiret ni de crochet)"
+            )
+        return value
+
+
+class ConnectionInput(BaseModel):
+    """Champs d'une connexion, validés par pydantic."""
+
+    first: str
+    second: str
+    capacity: int = Field(default=1, ge=1)
+    label: str
+
+    @field_validator("first", "second")
+    @classmethod
+    def check_name(cls, value: str) -> str:
+        """Refuse les noms invalides."""
+        if not _NAME.fullmatch(value):
+            raise ValueError("nom de zone invalide")
+        return value
+
+    @model_validator(mode="after")
+    def check_loop(self) -> ConnectionInput:
+        """Refuse une connexion d'une zone vers elle-même."""
+        if self.first == self.second:
+            raise ValueError("une connexion ne peut pas être une auto-boucle")
+        return self
+
+
+class CountInput(BaseModel):
+    """Nombre de drones, validé par pydantic."""
+
+    value: int = Field(gt=0)
 
 
 class Parser:
-    """Transforme un texte de carte en objets."""
+    """Transforme une carte en objets."""
 
     def __init__(self, source: str | Path) -> None:
-        self.source = str(source)
-        self.display = "<stdin>" if self.source == "-" else self.source
+        self.source = Path(source)
 
     def parse(self) -> ParsedMap:
         """Lit la carte et retourne un ``ParsedMap``."""
-        text = (
-            sys.stdin.read()
-            if self.source == "-"
-            else Path(self.source).read_text(encoding="utf-8-sig")
-        )
+        text = self.source.read_text(encoding="utf-8-sig")
         lines = self._clean_lines(text)
         if not lines:
             self._fail(0, "", "la carte est vide")
@@ -71,9 +129,7 @@ class Parser:
                 first_text,
                 "la première ligne doit être 'nb_drones: <nombre>'",
             )
-        drone_count = self._positive_int(
-            first_no, first_text, match.group(2), "nb_drones"
-        )
+        drone_count = self._count(first_no, first_text, match.group(2))
 
         zones: dict[str, Zone] = {}
         connections: list[Connection] = []
@@ -89,9 +145,7 @@ class Parser:
             payload = directive.group(2)
 
             if name == "nb_drones":
-                self._fail(
-                    number, text_line, "'nb_drones' doit être unique"
-                )
+                self._fail(number, text_line, "'nb_drones' doit être unique")
 
             if name in ("start_hub", "end_hub", "hub"):
                 role = {
@@ -99,7 +153,7 @@ class Parser:
                     "end_hub": ZoneRole.END,
                     "hub": ZoneRole.HUB,
                 }[name]
-                zone = self._parse_zone(number, text_line, payload, role)
+                zone = self._zone(number, text_line, payload, role)
                 if zone.name in zones:
                     self._fail(
                         number,
@@ -114,7 +168,7 @@ class Parser:
                 continue
 
             if name == "connection":
-                link = self._parse_connection(
+                link = self._connection(
                     number, text_line, payload, zones
                 )
                 if link.key in links:
@@ -143,11 +197,9 @@ class Parser:
         try:
             graph = Graph(zones.values(), connections)
         except GraphError as exc:
-            raise ValidationError(
-                Path(self.display), 0, "", str(exc)
-            ) from exc
+            raise ValidationError(self.source, 0, "", str(exc)) from exc
 
-        return ParsedMap(graph, drone_count, self.display)
+        return ParsedMap(graph, drone_count, self.source)
 
     def _clean_lines(self, text: str) -> list[tuple[int, str]]:
         """Retire les commentaires et les lignes vides."""
@@ -158,45 +210,48 @@ class Parser:
                 result.append((number, line))
         return result
 
-    def _parse_zone(
+    def _count(self, number: int, text: str, raw: str) -> int:
+        """Valide le nombre de drones avec pydantic."""
+        try:
+            return CountInput(value=raw.strip()).value
+        except PydanticError as exc:
+            self._fail(number, text, self._pydantic_error(exc))
+
+    def _zone(
         self,
         number: int,
         text: str,
         payload: str,
         role: ZoneRole,
     ) -> Zone:
-        """Parse une zone."""
+        """Parse et valide une zone."""
         core, metadata = self._metadata(number, text, payload)
         parts = core.split()
         if len(parts) != 3:
             self._fail(
                 number, text, "zone attendue : '<nom> <x> <y> [metadata]'"
             )
-        name, raw_x, raw_y = parts
-        self._check_name(number, text, name)
-        x = self._int(number, text, raw_x, "coordonnée")
-        y = self._int(number, text, raw_y, "coordonnée")
-
         for key in metadata:
             if key not in ("zone", "color", "max_drones"):
                 self._fail(
                     number, text, f"clé inconnue pour une zone : '{key}'"
                 )
 
-        kind = metadata.get("zone", "normal")
         try:
-            zone_type = ZoneType(kind)
-        except ValueError:
-            self._fail(number, text, f"type de zone inconnu : '{kind}'")
-
-        max_drones = 1
-        if "max_drones" in metadata:
-            max_drones = self._positive_int(
-                number, text, metadata["max_drones"], "max_drones"
+            data = ZoneInput(
+                name=parts[0],
+                x=parts[1],
+                y=parts[2],
+                kind=metadata.get("zone", "normal"),
+                role=role,
+                color=metadata.get("color"),
+                max_drones=metadata.get("max_drones", "1"),
             )
+        except PydanticError as exc:
+            self._fail(number, text, self._pydantic_error(exc))
 
         if role in (ZoneRole.START, ZoneRole.END):
-            if zone_type is ZoneType.BLOCKED:
+            if data.kind is ZoneType.BLOCKED:
                 self._fail(
                     number,
                     text,
@@ -204,57 +259,54 @@ class Parser:
                 )
 
         return Zone(
-            name=name,
-            x=x,
-            y=y,
-            zone_type=zone_type,
-            role=role,
-            color=metadata.get("color"),
-            max_drones=max_drones,
+            name=data.name,
+            x=data.x,
+            y=data.y,
+            zone_type=data.kind,
+            role=data.role,
+            color=data.color,
+            max_drones=data.max_drones,
         )
 
-    def _parse_connection(
+    def _connection(
         self,
         number: int,
         text: str,
         payload: str,
         zones: dict[str, Zone],
     ) -> Connection:
-        """Parse une connexion."""
+        """Parse et valide une connexion."""
         core, metadata = self._metadata(number, text, payload)
         parts = core.split()
         if len(parts) != 1 or parts[0].count("-") != 1:
             self._fail(number, text, "connexion attendue : '<a>-<b>'")
         first, second = parts[0].split("-", 1)
-        self._check_name(number, text, first)
-        self._check_name(number, text, second)
-        if first == second:
-            self._fail(number, text, "auto-boucle interdite")
-        if first not in zones:
-            self._fail(number, text, f"zone inconnue : '{first}'")
-        if second not in zones:
-            self._fail(number, text, f"zone inconnue : '{second}'")
-
         for key in metadata:
             if key != "max_link_capacity":
                 self._fail(
                     number, text, f"clé inconnue pour un lien : '{key}'"
                 )
 
-        capacity = 1
-        if "max_link_capacity" in metadata:
-            capacity = self._positive_int(
-                number,
-                text,
-                metadata["max_link_capacity"],
-                "max_link_capacity",
+        try:
+            data = ConnectionInput(
+                first=first,
+                second=second,
+                capacity=metadata.get("max_link_capacity", "1"),
+                label=parts[0],
             )
+        except PydanticError as exc:
+            self._fail(number, text, self._pydantic_error(exc))
+
+        if data.first not in zones:
+            self._fail(number, text, f"zone inconnue : '{data.first}'")
+        if data.second not in zones:
+            self._fail(number, text, f"zone inconnue : '{data.second}'")
 
         return Connection(
-            zone_a=zones[first],
-            zone_b=zones[second],
-            max_link_capacity=capacity,
-            label=parts[0],
+            zone_a=zones[data.first],
+            zone_b=zones[data.second],
+            max_link_capacity=data.capacity,
+            label=data.label,
         )
 
     def _metadata(
@@ -283,38 +335,26 @@ class Parser:
             if key in values:
                 self._fail(number, text, f"clé en double : '{key}'")
             values[key] = value
-
         return core, values
 
-    def _check_name(self, number: int, text: str, name: str) -> None:
-        """Vérifie un nom de zone."""
-        if not _NAME.match(name):
-            self._fail(
-                number,
-                text,
-                f"nom invalide : '{name}' (pas d'espace ni de tiret)",
-            )
-
-    def _int(
-        self, number: int, text: str, raw: str, label: str
-    ) -> int:
-        """Parse un entier signé."""
-        if not _INT.match(raw):
-            self._fail(number, text, f"{label} invalide : '{raw}'")
-        return int(raw)
-
-    def _positive_int(
-        self, number: int, text: str, raw: str, label: str
-    ) -> int:
-        """Parse un entier strictement positif."""
-        if not _POSITIVE.match(raw) or int(raw) <= 0:
-            self._fail(
-                number,
-                text,
-                f"{label} invalide : '{raw}' (entier positif attendu)",
-            )
-        return int(raw)
+    def _pydantic_error(self, exc: PydanticError) -> str:
+        """Transforme une erreur pydantic en message court."""
+        error = exc.errors()[0]
+        field = ".".join(str(item) for item in error["loc"])
+        message = str(error["msg"])
+        if error["type"] == "enum" and field == "kind":
+            message = "type de zone inconnu"
+        elif error["type"] in ("int_parsing", "int_type") and field in (
+            "x",
+            "y",
+        ):
+            message = "coordonnée invalide (entier attendu)"
+        elif error["type"] in ("int_parsing", "int_type"):
+            message = "entier attendu"
+        elif error["type"] == "greater_than_equal":
+            message = "valeur positive attendue"
+        return f"{field}: {message}" if field else message
 
     def _fail(self, number: int, text: str, message: str) -> NoReturn:
         """Lève une erreur de parsing."""
-        raise ParseError(Path(self.display), number, text, message)
+        raise ParseError(self.source, number, text, message)

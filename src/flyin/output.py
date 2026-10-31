@@ -2,35 +2,23 @@
 
 Une ligne par tour, uniquement les mouvements :
 ``D1-zone`` ou ``D1-connexion``. Les drones qui attendent ne sont pas
-affichés. Un tour sans mouvement produit une ligne vide, ce qui conserve le
-numéro du tour.
+affichés. Un tour sans mouvement produit une ligne vide.
 """
 
 from __future__ import annotations
 
 import io
 import sys
-from pathlib import Path
 from typing import TextIO
 
 from flyin.models import TurnRecord
 
 
 class Output:
-    """Écrit les mouvements sur stdout, dans un fichier ou dans un flux."""
+    """Écrit les mouvements sur stdout ou dans un flux de test."""
 
-    def __init__(
-        self,
-        path: Path | None = None,
-        stream: TextIO | None = None,
-    ) -> None:
-        self._handle: TextIO | None = None
-        self.stream: TextIO
-        if path is not None:
-            self._handle = path.open("w", encoding="utf-8")
-            self.stream = self._handle
-        else:
-            self.stream = stream or sys.stdout
+    def __init__(self, stream: TextIO | None = None) -> None:
+        self.stream: TextIO = stream or sys.stdout
 
     def write(self, record: TurnRecord) -> None:
         """Écrit la ligne d'un tour."""
@@ -38,21 +26,16 @@ class Output:
         self.stream.flush()
 
     def close(self) -> None:
-        """Ferme le fichier si nécessaire."""
-        if self._handle is not None:
-            self._handle.close()
+        """Rien à fermer : stdout reste ouvert."""
+        return None
 
 
 class NullOutput(Output):
     """Sortie silencieuse pour les tests et les benchmarks."""
 
     def __init__(self) -> None:
-        super().__init__(stream=io.StringIO())
+        super().__init__(io.StringIO())
 
     def write(self, record: TurnRecord) -> None:
         """Ignore le tour."""
-        return None
-
-    def close(self) -> None:
-        """Rien à fermer."""
         return None

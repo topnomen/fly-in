@@ -149,7 +149,7 @@ class Scheduler:
         """Vérifie la capacité d'une zone, réservations comprises."""
         if zone.capacity is None:
             return True
-        return (
+        return bool(
             counts.get(zone.name, 0)
             + 1
             + reserved.get(zone.name, 0)

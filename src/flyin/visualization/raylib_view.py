@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from flyin.errors import GuiUnavailable
 from flyin.models import DroneState, ZoneType
 from flyin.models import RenderState, TurnRecord
+from flyin.visualization.assets import DroneAssets
 from flyin.visualization.base import Visualizer
 from flyin.visualization.gui_common import (
     DELIVERED_OFFSETS,
@@ -47,6 +48,10 @@ _FUNCTION_NAMES: dict[str, str] = {
     "draw_circle_lines": "DrawCircleLines",
     "draw_text": "DrawText",
     "measure_text": "MeasureText",
+    "load_texture": "LoadTexture",
+    "draw_texture": "DrawTexture",
+    "draw_texture_pro": "DrawTexturePro",
+    "unload_texture": "UnloadTexture",
     "begin_blend_mode": "BeginBlendMode",
     "end_blend_mode": "EndBlendMode",
 }
@@ -110,6 +115,8 @@ class RaylibVisualizer(Visualizer):
         self._paused = False
         self._layout: ScreenLayout | None = None
         self._last_state: RenderState | None = None
+        self._assets = DroneAssets()
+        self._textures: dict[int, Any] = {}
 
         try:
             self._rl.init_window(width, height, title)
@@ -185,7 +192,13 @@ class RaylibVisualizer(Visualizer):
         return self._closed
 
     def close(self) -> None:
-        """Ferme Raylib."""
+        """Ferme Raylib et libère les textures."""
+        for texture in self._textures.values():
+            if texture is not None:
+                try:
+                    self._rl.unload_texture(texture)
+                except Exception:
+                    pass
         try:
             self._rl.close_window()
         except Exception:
@@ -198,7 +211,10 @@ class RaylibVisualizer(Visualizer):
         if self._layout is None:
             return ()
         record = TurnRecord(turn=state.turn)
-        return build_transitions(state, record, self._layout)
+        transitions: tuple[DroneTransition, ...] = build_transitions(
+            state, record, self._layout
+        )
+        return transitions
 
     def _pump_events(self) -> None:
         """Traite les événements clavier et fenêtre."""
@@ -385,8 +401,27 @@ class RaylibVisualizer(Visualizer):
                 point = (point[0] + offset[0], point[1] + offset[1])
                 self._circle(point, 6, GuiColors.green)
                 continue
-            self._circle(point, 10, transition.color)
-            self._circle_outline(point, 10, GuiColors.white, 2)
+            texture = self._texture(transition.drone_id)
+            if texture is not None:
+                self._circle_outline(point, 17, transition.color, 2)
+                width = float(getattr(texture, "width", 64))
+                height = float(getattr(texture, "height", 64))
+                source = self._rl.Rectangle(0.0, 0.0, width, height)
+                dest = self._rl.Rectangle(
+                    point[0] - 20.0, point[1] - 20.0, 40.0, 40.0
+                )
+                origin = self._rl.Vector2(0.0, 0.0)
+                self._rl.draw_texture_pro(
+                    texture,
+                    source,
+                    dest,
+                    origin,
+                    0.0,
+                    self._color(GuiColors.white),
+                )
+            else:
+                self._circle(point, 10, transition.color)
+                self._circle_outline(point, 10, GuiColors.white, 2)
             self._text(
                 transition.label,
                 point[0],
@@ -395,6 +430,20 @@ class RaylibVisualizer(Visualizer):
                 GuiColors.white,
                 center=True,
             )
+
+    def _texture(self, drone_id: int) -> Any:
+        """Charge la texture du drone, ou retourne ``None``."""
+        if drone_id in self._textures:
+            return self._textures[drone_id]
+        path = self._assets.path_for(drone_id)
+        texture: Any = None
+        if path is not None:
+            try:
+                texture = self._rl.load_texture(str(path))
+            except Exception:
+                texture = None
+        self._textures[drone_id] = texture
+        return texture
 
     def _draw_legend(self) -> None:
         """Affiche la légende en bas de la fenêtre."""

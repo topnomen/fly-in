@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from flyin.errors import GuiUnavailable
 from flyin.models import DroneState, ZoneType
 from flyin.models import RenderState, TurnRecord
+from flyin.visualization.assets import DroneAssets
 from flyin.visualization.base import Visualizer
 from flyin.visualization.gui_common import (
     DELIVERED_OFFSETS,
@@ -64,6 +65,8 @@ class PygameVisualizer(Visualizer):
         self._layout: ScreenLayout | None = None
         self._last_state: RenderState | None = None
         self._fonts: dict[int, Any] = {}
+        self._assets = DroneAssets()
+        self._textures: dict[int, Any] = {}
 
         try:
             self._pg.init()
@@ -153,7 +156,10 @@ class PygameVisualizer(Visualizer):
         if self._layout is None:
             return ()
         record = TurnRecord(turn=state.turn)
-        return build_transitions(state, record, self._layout)
+        transitions: tuple[DroneTransition, ...] = build_transitions(
+            state, record, self._layout
+        )
+        return transitions
 
     def _pump_events(self) -> None:
         """Traite les événements clavier et fenêtre."""
@@ -352,15 +358,38 @@ class PygameVisualizer(Visualizer):
                 point = (point[0] + offset[0], point[1] + offset[1])
                 self._circle(point, 6, GuiColors.green)
                 continue
-            self._circle(point, 10, transition.color)
-            self._circle_outline(point, 10, GuiColors.white, 2)
+            texture = self._texture(transition.drone_id)
+            if texture is not None:
+                self._circle_outline(point, 17, transition.color, 2)
+                rect = texture.get_rect(
+                    center=(int(point[0]), int(point[1]))
+                )
+                self._screen.blit(texture, rect)
+            else:
+                self._circle(point, 10, transition.color)
+                self._circle_outline(point, 10, GuiColors.white, 2)
             self._text(
                 transition.label,
-                (point[0], point[1] - 22),
+                (point[0], point[1] - 30),
                 16,
                 GuiColors.white,
                 center=True,
             )
+
+    def _texture(self, drone_id: int) -> Any:
+        """Charge l'image du drone, ou retourne ``None``."""
+        if drone_id in self._textures:
+            return self._textures[drone_id]
+        path = self._assets.path_for(drone_id)
+        texture: Any = None
+        if path is not None:
+            try:
+                texture = self._pg.image.load(str(path)).convert_alpha()
+                texture = self._pg.transform.smoothscale(texture, (40, 40))
+            except Exception:
+                texture = None
+        self._textures[drone_id] = texture
+        return texture
 
     def _draw_legend(self) -> None:
         """Affiche la légende en bas de la fenêtre."""

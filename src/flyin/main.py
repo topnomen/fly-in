@@ -1,20 +1,24 @@
 """Point d'entrée de Fly-in.
 
-Les arguments sont lus avec ``sys.argv``, sans argparse. C'est volontaire :
-le code reste court et facile à suivre pour un débutant.
+Le programme prend seulement deux arguments :
 
-Exemples ::
+1. la carte à simuler (obligatoire) ;
+2. ``--gui pygame`` ou ``--gui raylib`` (facultatif, pygame par défaut).
 
-    fly-in data/maps/easy/01_linear_path.txt
-    fly-in data/maps/medium/03_priority_puzzle.txt --gui pygame
-    fly-in data/maps/challenger/01_the_impossible_dream.txt --gui raylib
-    cat map.txt | fly-in - --gui none
+Exemples d'utilisation ::
+
+    uv run python3 -m src data/maps/easy/01_linear_path.txt
+    uv run python3 -m src data/maps/easy/01_linear_path.txt --gui pygame
+    uv run python3 -m src data/maps/challenger/01_the_impossible_dream.txt --gui raylib
+
+Les autres réglages (taille de fenêtre, durée d'un tour, vitesse, etc.) sont
+des constantes fixes plus bas. Le sujet ne demande pas d'options pour les
+changer.
 """
 
 from __future__ import annotations
 
 import sys
-import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,161 +33,63 @@ from flyin.simulation import (
     SimulationConfig,
 )
 from flyin.visualization import (
-    CompositeVisualizer,
     NullVisualizer,
     TerminalVisualizer,
     Visualizer,
 )
 
-USAGE = """\
-Usage : fly-in <carte> [options]
+# Réglages fixes : le sujet ne demande pas de les exposer en options.
+WINDOW_WIDTH = 1800
+WINDOW_HEIGHT = 950
+TURN_DELAY = 0.55
+LINK_OCCUPANCY = 1
+MAX_TURNS = 500
+STALL_LIMIT = 30
+POLICY = "drain"
 
-Options :
-  --gui auto|pygame|raylib|none  interface graphique (défaut : auto)
-  --turn-delay SECONDES          durée d'un tour animé (défaut : 0.55)
-  --width N --height N           taille de la fenêtre (défaut : 1800x950)
-  --visual                       tableau de bord terminal
-  --no-color                     pas de couleurs ANSI
-  --animate                      anime le tableau de bord terminal
-  --delay SECONDES               délai du tableau de bord terminal
-  --output FICHIER               écrit les mouvements dans un fichier
-  --max-turns N                  garde-fou (défaut : 500)
-  --stall-limit N                tours sans mouvement avant erreur
-  --link-occupancy 1|2           occupation d'un lien restricted
-  --policy drain|critical|fifo   priorité du scheduler
-  --debug                        affiche la trace Python
-  -h, --help                     affiche cette aide
-
-La carte peut valoir '-' pour lire stdin.
-"""
+USAGE = (
+    "Usage : python3 -m src <carte> [--gui pygame|raylib]\n"
+    "Exemple : python3 -m src data/maps/easy/01_linear_path.txt\n"
+)
 
 
 @dataclass(frozen=True, slots=True)
 class Options:
-    """Options de la ligne de commande."""
+    """Les deux seuls arguments acceptés."""
 
     map_path: str
-    gui: str = "auto"
-    turn_delay: float = 0.55
-    width: int = 1800
-    height: int = 950
-    visual: bool = False
-    color: bool = True
-    animate: bool = False
-    delay: float = 0.1
-    output: Path | None = None
-    max_turns: int = 500
-    stall_limit: int = 30
-    link_occupancy: int = 1
-    policy: str = "drain"
-    debug: bool = False
+    gui: str = "pygame"
 
 
 def parse_args(argv: list[str]) -> Options:
-    """Parse ``sys.argv`` à la main."""
-    if not argv or argv[0] in ("-h", "--help"):
-        print(USAGE)
-        raise SystemExit(0)
+    """Lit ``sys.argv`` sans argparse.
 
-    map_path = argv[0]
-    values = {
-        "gui": "auto",
-        "turn-delay": "0.55",
-        "width": "1800",
-        "height": "950",
-        "delay": "0.1",
-        "max-turns": "500",
-        "stall-limit": "30",
-        "link-occupancy": "1",
-        "policy": "drain",
-    }
-    flags = {
-        "visual": False,
-        "no-color": False,
-        "animate": False,
-        "debug": False,
-    }
-    output: Path | None = None
+    Formes acceptées :
 
-    index = 1
-    while index < len(argv):
-        arg = argv[index]
-        if arg in ("-h", "--help"):
-            print(USAGE)
-            raise SystemExit(0)
-        if arg == "--visual":
-            flags["visual"] = True
-        elif arg == "--no-color":
-            flags["no-color"] = True
-        elif arg == "--animate":
-            flags["animate"] = True
-        elif arg == "--debug":
-            flags["debug"] = True
-        elif arg == "--output":
-            index += 1
-            if index >= len(argv):
-                raise SystemExit("fly-in: --output attend un fichier")
-            output = Path(argv[index])
-        elif arg.startswith("--"):
-            key = arg[2:]
-            if key not in values:
-                raise SystemExit(f"fly-in: option inconnue : {arg}")
-            index += 1
-            if index >= len(argv):
-                raise SystemExit(f"fly-in: {arg} attend une valeur")
-            values[key] = argv[index]
-        else:
-            raise SystemExit(f"fly-in: argument inconnu : {arg}")
-        index += 1
-
-    gui = values["gui"]
-    if gui not in ("auto", "pygame", "raylib", "none"):
-        raise SystemExit(
-            "fly-in: --gui doit valoir auto, pygame, raylib ou none"
-        )
-    if values["policy"] not in ("drain", "critical", "fifo"):
-        raise SystemExit("fly-in: --policy invalide")
-
-    try:
-        options = Options(
-            map_path=map_path,
-            gui=gui,
-            turn_delay=float(values["turn-delay"]),
-            width=int(values["width"]),
-            height=int(values["height"]),
-            visual=flags["visual"],
-            color=not flags["no-color"],
-            animate=flags["animate"],
-            delay=float(values["delay"]),
-            output=output,
-            max_turns=int(values["max-turns"]),
-            stall_limit=int(values["stall-limit"]),
-            link_occupancy=int(values["link-occupancy"]),
-            policy=values["policy"],
-            debug=flags["debug"],
-        )
-    except ValueError as exc:
-        raise SystemExit(f"fly-in: valeur invalide ({exc})") from exc
-
-    if options.turn_delay < 0 or options.delay < 0:
-        raise SystemExit("fly-in: les délais doivent être positifs")
-    if options.width < 320 or options.height < 320:
-        raise SystemExit("fly-in: la fenêtre doit faire au moins 320x320")
-    if options.max_turns <= 0 or options.stall_limit <= 0:
-        raise SystemExit("fly-in: les limites doivent être positives")
-    if options.link_occupancy not in (1, 2):
-        raise SystemExit("fly-in: --link-occupancy doit valoir 1 ou 2")
-    return options
+    - ``carte`` ;
+    - ``carte --gui pygame`` ;
+    - ``carte --gui raylib``.
+    """
+    if len(argv) == 1:
+        return Options(argv[0], "pygame")
+    if (
+        len(argv) == 3
+        and argv[1] == "--gui"
+        and argv[2] in ("pygame", "raylib")
+    ):
+        return Options(argv[0], argv[2])
+    print(USAGE, file=sys.stderr)
+    raise SystemExit(2)
 
 
 class Application:
-    """Assemble et lance la simulation."""
+    """Assemble le parser, la simulation et la visualisation."""
 
     def __init__(self, options: Options) -> None:
         self.options = options
 
     def run(self) -> int:
-        """Exécute le programme et retourne un code de sortie."""
+        """Lance le programme et retourne un code de sortie."""
         writer = Output()
         visualizer: Visualizer = NullVisualizer()
         try:
@@ -201,18 +107,17 @@ class Application:
             RouteAllocator(pathfinder).assign(drones, graph.start, graph.end)
 
             config = SimulationConfig(
-                max_turns=self.options.max_turns,
-                stall_limit=self.options.stall_limit,
-                link_occupancy_turns=self.options.link_occupancy,
-                priority_policy=self.options.policy,
+                max_turns=MAX_TURNS,
+                stall_limit=STALL_LIMIT,
+                link_occupancy_turns=LINK_OCCUPANCY,
+                priority_policy=POLICY,
             )
-            scheduler = Scheduler(graph, config)
             visualizer = self._visualizer()
-            writer = Output(path=self.options.output)
+            writer = Output()
             simulation = Simulation(
                 graph,
                 drones,
-                scheduler,
+                Scheduler(graph, config),
                 visualizer,
                 writer,
                 config,
@@ -223,7 +128,7 @@ class Application:
                 if result.reason:
                     print(f"fly-in: {result.reason}", file=sys.stderr)
                 return 0
-            if not self.options.visual:
+            if not isinstance(visualizer, TerminalVisualizer):
                 print(f"fly-in: {result.stats.summary()}", file=sys.stderr)
             return 0
         except ParseError as exc:
@@ -246,8 +151,6 @@ class Application:
             return 130
         except Exception as exc:  # garde-fou
             print(f"fly-in: erreur interne: {exc}", file=sys.stderr)
-            if self.options.debug:
-                traceback.print_exc()
             return 1
         finally:
             try:
@@ -260,84 +163,69 @@ class Application:
                 pass
 
     def _visualizer(self) -> Visualizer:
-        """Choisit la fenêtre graphique ou le tableau de bord."""
+        """Ouvre la GUI choisie, sinon le tableau de bord terminal."""
         gui = self._gui()
-        requested = self.options.gui != "none"
-        terminal: TerminalVisualizer | None = None
-        if self.options.visual or (requested and gui is None):
-            terminal = TerminalVisualizer(
-                sys.stderr,
-                color=self.options.color,
-                animate=self.options.animate,
-                delay=self.options.delay,
-            )
-        if gui is not None and terminal is not None:
-            return CompositeVisualizer([gui, terminal])
         if gui is not None:
             return gui
-        if terminal is not None:
-            return terminal
-        return NullVisualizer()
+        return TerminalVisualizer(sys.stderr)
 
     def _gui(self) -> Visualizer | None:
-        """Essaie Pygame puis Raylib."""
-        if self.options.gui == "none":
-            return None
-        title = f"Fly-in - {Path(self.options.map_path).name}"
-        if self.options.gui == "pygame":
-            return self._pygame(title)
-        if self.options.gui == "raylib":
-            return self._raylib(title)
+        """Essaie la GUI demandée.
 
-        errors: list[str] = []
+        Par défaut on essaie Pygame. Si Pygame échoue, on essaie Raylib pour
+        que la visualisation fonctionne quand même. Si l'utilisateur a
+        explicitement demandé Raylib, on ne tente pas Pygame.
+        """
+        selected = self.options.gui
+        if selected == "pygame":
+            try:
+                return self._pygame()
+            except GuiUnavailable as exc:
+                print(f"fly-in: pygame indisponible ({exc})", file=sys.stderr)
+                try:
+                    return self._raylib()
+                except GuiUnavailable as other:
+                    print(f"fly-in: raylib indisponible ({other})", file=sys.stderr)
+                    return None
         try:
-            return self._pygame(title)
+            return self._raylib()
         except GuiUnavailable as exc:
-            errors.append(f"pygame: {exc}")
-        try:
-            return self._raylib(title)
-        except GuiUnavailable as exc:
-            errors.append(f"raylib: {exc}")
-        print(
-            "fly-in: aucune GUI disponible ("
-            + " | ".join(errors)
-            + "), bascule terminal",
-            file=sys.stderr,
-        )
-        return None
+            print(f"fly-in: raylib indisponible ({exc})", file=sys.stderr)
+            try:
+                return self._pygame()
+            except GuiUnavailable as other:
+                print(f"fly-in: pygame indisponible ({other})", file=sys.stderr)
+                return None
 
-    def _pygame(self, title: str) -> Visualizer:
-        """Construit le visualiseur Pygame."""
+    def _pygame(self) -> Visualizer:
+        """Construit la fenêtre Pygame."""
         from flyin.visualization.pygame_view import PygameVisualizer
 
         return PygameVisualizer(
-            width=self.options.width,
-            height=self.options.height,
-            turn_delay=self.options.turn_delay,
-            title=title,
+            width=WINDOW_WIDTH,
+            height=WINDOW_HEIGHT,
+            turn_delay=TURN_DELAY,
+            title=f"Fly-in - {Path(self.options.map_path).name}",
         )
 
-    def _raylib(self, title: str) -> Visualizer:
-        """Construit le visualiseur Raylib."""
+    def _raylib(self) -> Visualizer:
+        """Construit la fenêtre Raylib."""
         from flyin.visualization.raylib_view import RaylibVisualizer
 
         return RaylibVisualizer(
-            width=self.options.width,
-            height=self.options.height,
-            turn_delay=self.options.turn_delay,
-            title=title,
+            width=WINDOW_WIDTH,
+            height=WINDOW_HEIGHT,
+            turn_delay=TURN_DELAY,
+            title=f"Fly-in - {Path(self.options.map_path).name}",
         )
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Point d'entrée."""
+    """Point d'entrée du programme."""
     args = sys.argv[1:] if argv is None else list(argv)
     try:
         options = parse_args(args)
     except SystemExit as exc:
         code = exc.code
-        if isinstance(code, int):
-            return code
-        print(code, file=sys.stderr)
-        return 2
+        return int(code) if isinstance(code, int) else 2
     return Application(options).run()

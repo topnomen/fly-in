@@ -15,6 +15,7 @@ calcule quelques routes alternatives, puis on les distribue en tourniquet.
 from __future__ import annotations
 
 import heapq
+from itertools import cycle
 from typing import Mapping, Sequence
 
 from flyin.errors import NoPathError
@@ -172,7 +173,7 @@ class RouteAllocator:
             raise NoPathError(
                 f"aucun chemin entre '{start.name}' et '{end.name}'"
             )
-        for index, drone in enumerate(drones):
-            drone.route = routes[index % len(routes)]
+        for drone, route in zip(drones, cycle(routes)):
+            drone.route = route
             drone.route_index = 0
         return routes

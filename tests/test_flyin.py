@@ -11,7 +11,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -19,6 +18,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from flyin.errors import ParseError  # noqa: E402
 from flyin.models import Drone, Route  # noqa: E402
 from flyin.output import Output  # noqa: E402
+from flyin.main import parse_args  # noqa: E402
 from flyin.parser import Parser  # noqa: E402
 from flyin.pathfinding import Pathfinder, RouteAllocator  # noqa: E402
 from flyin.simulation import (  # noqa: E402
@@ -98,19 +98,6 @@ class ParserTests(unittest.TestCase):
         self.assertGreater(len(parsed.graph.zones()), 40)
         self.assertGreater(len(parsed.graph.connections()), 40)
 
-    def test_stdin(self) -> None:
-        """Le parser peut lire sys.stdin avec la source '-'."""
-        text = (
-            "nb_drones: 1\n"
-            "start_hub: s 0 0\n"
-            "end_hub: e 1 0\n"
-            "connection: s-e\n"
-        )
-        with patch("sys.stdin", io.StringIO(text)):
-            parsed = Parser("-").parse()
-        self.assertEqual(parsed.drone_count, 1)
-        self.assertEqual(parsed.graph.start.name, "s")
-
     def test_errors(self) -> None:
         """Les erreurs principales sont signalées avec leur ligne."""
         cases = [
@@ -155,6 +142,29 @@ class ParserTests(unittest.TestCase):
                     with self.assertRaises(ParseError) as context:
                         Parser(path).parse()
                 self.assertIn(expected, str(context.exception))
+
+
+class CliTests(unittest.TestCase):
+    """Vérifie les deux seuls arguments acceptés."""
+
+    def test_default_gui(self) -> None:
+        """Une carte suffit : pygame est le défaut."""
+        options = parse_args(["data/maps/easy/01_linear_path.txt"])
+        self.assertEqual(options.gui, "pygame")
+
+    def test_gui_choice(self) -> None:
+        """On peut choisir raylib."""
+        options = parse_args(
+            ["data/maps/easy/01_linear_path.txt", "--gui", "raylib"]
+        )
+        self.assertEqual(options.gui, "raylib")
+
+    def test_extra_option_is_refused(self) -> None:
+        """Toute autre option est refusée."""
+        with self.assertRaises(SystemExit):
+            parse_args(
+                ["data/maps/easy/01_linear_path.txt", "--speed", "2"]
+            )
 
 
 class PathfindingTests(unittest.TestCase):

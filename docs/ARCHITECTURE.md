@@ -6,19 +6,23 @@ français.
 ## Les fichiers, dans l'ordre de lecture
 
 ```text
-src/flyin/
-├── models.py        les objets : Zone, Connection, Graph, Route, Drone
-├── parser.py        le texte -> un Graph
-├── pathfinding.py   Dijkstra + répartition des drones
-├── simulation.py    la boucle des tours et les capacités
-├── output.py        la sortie obligatoire D1-zone
-├── main.py          sys.argv + Application + choix de la GUI
-└── visualization/
-    ├── base.py      Visualizer, NullVisualizer, CompositeVisualizer
-    ├── terminal.py  tableau de bord ANSI
-    ├── gui_common.py projection, couleurs, animation
-    ├── pygame_view.py fenêtre Pygame
-    └── raylib_view.py fenêtre Raylib
+src/
+├── __init__.py      rend "src" importable comme paquet
+├── __main__.py      python3 -m src
+└── flyin/
+    ├── models.py    les objets : Zone, Connection, Graph, Route, Drone
+    ├── parser.py    le texte -> un Graph
+    ├── pathfinding.py Dijkstra + répartition
+    ├── simulation.py la boucle des tours
+    ├── output.py    la sortie obligatoire D1-zone
+    ├── main.py      sys.argv + Application + GUI
+    └── visualization/
+        ├── base.py      Visualizer, NullVisualizer
+        ├── terminal.py  tableau de bord ANSI
+        ├── gui_common.py projection, couleurs, animation
+        ├── assets.py    images optionnelles des drones
+        ├── pygame_view.py fenêtre Pygame
+        └── raylib_view.py fenêtre Raylib
 ```
 
 ## Le trajet d'une carte
@@ -108,19 +112,42 @@ beaucoup de zones. Pour qu'elle ne soit pas un simple ruban :
 - les noms sont abrégés : `maze_loop1` devient `ml1` ;
 - le tableau de bord terminal garde les noms complets.
 
+## Pydantic
+
+Le parser utilise pydantic pour valider les champs :
+
+- `ZoneInput` : nom, x, y, type, couleur, capacité ;
+- `ConnectionInput` : deux noms, capacité, auto-boucle ;
+- `CountInput` : nombre de drones positif ;
+- `AssetConfig` : configuration JSON des images.
+
+Les erreurs pydantic sont transformées en `ParseError` avec la ligne du
+fichier.
+
+## Assets
+
+Les images sont dans `assets/drones/`. On peut utiliser `default.png`,
+`drone_1.png`, `drone_2.png`, ou `assets.json`. Sans image, un cercle coloré
+est dessiné. Voir `assets/drones/README.md`.
+
 ## `sys.argv` au lieu d'argparse
 
-`main.py` lit les arguments avec `sys.argv` :
+`src/flyin/main.py` lit seulement deux arguments avec `sys.argv` :
 
 ```text
-fly-in <carte> --gui pygame --turn-delay 0.3
+python3 -m src <carte> [--gui pygame|raylib]
 ```
 
-Le parser accepte aussi `-` pour lire la carte sur `sys.stdin` :
+Exemples :
 
 ```bash
-cat map.txt | fly-in - --gui none
+uv run python3 -m src data/maps/easy/01_linear_path.txt
+uv run python3 -m src data/maps/easy/01_linear_path.txt --gui raylib
 ```
+
+La carte est lue depuis un fichier. Les autres réglages (taille de fenêtre,
+durée d'animation, occupation des liens) sont des constantes dans
+`main.py`.
 
 ## Modifier le projet
 

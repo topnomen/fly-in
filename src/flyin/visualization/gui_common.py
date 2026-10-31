@@ -204,9 +204,11 @@ class ScreenLayout:
             top + available_y / 2.0,
         )
         self._map_center = (center_x, center_y)
-        self._scale_x = scale_x
-        self._scale_y = scale_y
-        self._radius = max(10.0, min(22.0, min(scale_x, scale_y) * 0.35))
+        self._scale_x: float = float(scale_x)
+        self._scale_y: float = float(scale_y)
+        self._radius: float = float(
+            max(10.0, min(22.0, min(scale_x, scale_y) * 0.35))
+        )
 
     def zone_point(self, zone: Zone) -> Point:
         """Position écran du centre d'une zone."""
@@ -253,7 +255,7 @@ class ScreenLayout:
             label = letters + digits
             if len(label) >= 2:
                 return label
-        return zone.name[:limit]
+        return str(zone.name[:limit])
 
     def route_points(self, snapshot: DroneSnapshot) -> tuple[Point, ...]:
         """Points écran de l'itinéraire d'un drone."""

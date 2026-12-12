@@ -69,9 +69,5 @@ class DeadlockError(SimulationError):
     """La simulation est bloquée et aucun progrès n'est possible."""
 
 
-class OutputError(FlyInError):
-    """Erreur pendant l'écriture de la sortie."""
-
-
 class GuiUnavailable(FlyInError):
     """La bibliothèque graphique ou l'affichage n'est pas disponible."""

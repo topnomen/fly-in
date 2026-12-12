@@ -1,8 +1,8 @@
-"""Visualiseur Raylib animé.
+"""Visualiseur Pygame animé.
 
-Même principe que la version Pygame : la carte est dessinée, puis chaque
-drone est interpolé entre son point de départ et son point d'arrivée à chaque
-tour. La fenêtre s'ouvre automatiquement au lancement.
+La fenêtre montre la carte, les zones, les connexions et les drones. À
+chaque tour, chaque drone est interpolé entre sa position de départ et sa
+position d'arrivée : on voit donc les drones voler d'un point à l'autre.
 
 Commandes : ESPACE pour mettre en pause, ÉCHAP pour quitter.
 """
@@ -10,15 +10,16 @@ Commandes : ESPACE pour mettre en pause, ÉCHAP pour quitter.
 from __future__ import annotations
 
 import importlib
+import os
 import time
 from typing import TYPE_CHECKING, Any
 
-from flyin.errors import GuiUnavailable
-from flyin.models import DroneState, ZoneType
-from flyin.models import RenderState, TurnRecord
-from flyin.visualization.assets import DroneAssets
-from flyin.visualization.base import Visualizer
-from flyin.visualization.gui_common import (
+from errors import GuiUnavailable
+from models import DroneState, ZoneType
+from models import RenderState, TurnRecord
+from assets import DroneAssets
+from base import Visualizer
+from gui_common import (
     DELIVERED_OFFSETS,
     DroneTransition,
     GuiColors,
@@ -27,60 +28,22 @@ from flyin.visualization.gui_common import (
     ensure_display,
 )
 
+# Pygame affiche sinon un banner sur stdout, ce qui casserait la sortie
+# obligatoire ``D1-A``. Il faut le désactiver avant l'import du module.
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+
+# Mesa (pilote graphique Linux) écrit des messages de diagnostic verbeux sur
+# stderr ("Failed to query drm device", etc.). On impose le rendu logiciel
+# pour les couper : la sortie reste propre pendant la défense.
+os.environ.setdefault("MESA_DEBUG", "silent")
+os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+
 if TYPE_CHECKING:
-    from flyin.simulation import SimulationResult
+    from simulation import SimulationResult
 
 
-_FUNCTION_NAMES: dict[str, str] = {
-    "init_window": "InitWindow",
-    "is_window_ready": "IsWindowReady",
-    "set_target_fps": "SetTargetFPS",
-    "set_trace_log_level": "SetTraceLogLevel",
-    "close_window": "CloseWindow",
-    "window_should_close": "WindowShouldClose",
-    "is_key_pressed": "IsKeyPressed",
-    "begin_drawing": "BeginDrawing",
-    "end_drawing": "EndDrawing",
-    "clear_background": "ClearBackground",
-    "draw_rectangle": "DrawRectangle",
-    "draw_line_ex": "DrawLineEx",
-    "draw_circle": "DrawCircle",
-    "draw_circle_lines": "DrawCircleLines",
-    "draw_text": "DrawText",
-    "measure_text": "MeasureText",
-    "load_texture": "LoadTexture",
-    "draw_texture": "DrawTexture",
-    "draw_texture_pro": "DrawTexturePro",
-    "unload_texture": "UnloadTexture",
-    "begin_blend_mode": "BeginBlendMode",
-    "end_blend_mode": "EndBlendMode",
-}
-
-
-class _RaylibApi:
-    """Adaptateur entre ``pyray`` (snake_case) et ``raylib`` (CamelCase).
-
-    Le paquet PyPI ``raylib`` fournit généralement le module ``pyray`` avec
-    des noms snake_case. Si seul le module ``raylib`` est disponible, on
-    traduit les quelques fonctions utilisées vers leurs noms CamelCase.
-    """
-
-    def __init__(self, module: Any) -> None:
-        self._module = module
-
-    def __getattr__(self, name: str) -> Any:
-        if hasattr(self._module, name):
-            return getattr(self._module, name)
-        mapped = _FUNCTION_NAMES.get(name)
-        if mapped is not None and hasattr(self._module, mapped):
-            return getattr(self._module, mapped)
-        raise AttributeError(
-            f"l'API Raylib ne fournit pas '{name}'"
-        )
-
-
-class RaylibVisualizer(Visualizer):
-    """Affiche la simulation dans une fenêtre Raylib."""
+class PygameVisualizer(Visualizer):
+    """Affiche la simulation dans une fenêtre Pygame."""
 
     def __init__(
         self,
@@ -92,20 +55,12 @@ class RaylibVisualizer(Visualizer):
     ) -> None:
         ensure_display()
         try:
-            module: Any = importlib.import_module("pyray")
-        except ImportError:
-            try:
-                module = importlib.import_module("raylib")
-            except ImportError as exc:
-                raise GuiUnavailable(
-                    "raylib n'est pas installé. Lance : "
-                    "uv sync --extra raylib"
-                ) from exc
-        self._rl: Any = _RaylibApi(module)
-        try:
-            self._rl.set_trace_log_level(self._rl.LOG_ERROR)
-        except AttributeError:
-            pass
+            self._pg: Any = importlib.import_module("pygame")
+        except ImportError as exc:
+            raise GuiUnavailable(
+                "pygame n'est pas installé. Lance : "
+                "uv sync --extra pygame"
+            ) from exc
 
         self.width = width
         self.height = height
@@ -115,35 +70,37 @@ class RaylibVisualizer(Visualizer):
         self._paused = False
         self._layout: ScreenLayout | None = None
         self._last_state: RenderState | None = None
+        self._fonts: dict[int, Any] = {}
         self._assets = DroneAssets()
         self._textures: dict[int, Any] = {}
 
         try:
-            self._rl.init_window(width, height, title)
-            if not self._rl.is_window_ready():
-                raise RuntimeError("fenêtre non initialisée")
-            self._rl.set_target_fps(60)
+            self._pg.init()
+            self._screen: Any = self._pg.display.set_mode((width, height))
+            self._pg.display.set_caption(title)
         except Exception as exc:
             try:
-                self._rl.close_window()
+                self._pg.quit()
             except Exception:
                 pass
             raise GuiUnavailable(
-                f"impossible d'ouvrir la fenêtre Raylib : {exc}"
+                f"impossible d'ouvrir la fenêtre Pygame : {exc}"
             ) from exc
+
+        self._clock: Any = self._pg.time.Clock()
 
     def on_start(self, state: RenderState) -> None:
         """Ouvre la fenêtre et dessine la position initiale."""
         self._layout = ScreenLayout(state.graph, self.width, self.height)
         transitions = self._static_transitions(state)
         self._draw(state, transitions, 0.0, None)
+        self._pg.display.flip()
         self._pump_events()
 
     def on_turn(self, state: RenderState, record: TurnRecord) -> None:
         """Anime les déplacements du tour."""
         if self._closed:
             return
-        self._last_state = state
         if self._layout is None:
             self._layout = ScreenLayout(
                 state.graph, self.width, self.height
@@ -152,55 +109,49 @@ class RaylibVisualizer(Visualizer):
         duration = self.turn_delay
         if duration <= 0:
             self._draw(state, transitions, 1.0, None)
+            self._pg.display.flip()
             self._pump_events()
             return
 
-        started = time.perf_counter()
-        while not self._rl.window_should_close():
+        elapsed = 0.0
+        while elapsed < duration:
             self._pump_events()
             if self._closed:
                 return
-            elapsed = time.perf_counter() - started
+            delta = self._clock.tick(60) / 1000.0
             if not self._paused:
-                ratio = min(1.0, elapsed / duration)
-            else:
-                ratio = 0.0
-                started = time.perf_counter()
+                elapsed += delta
+            ratio = min(1.0, elapsed / duration)
             self._draw(state, transitions, ratio, None)
-            if ratio >= 1.0 and not self._paused:
-                break
+            self._pg.display.flip()
         self._draw(state, transitions, 1.0, None)
+        self._pg.display.flip()
 
     def on_end(self, result: SimulationResult) -> None:
         """Affiche le résultat final pendant un court instant."""
-        if self._closed or self._last_state is None:
+        if self._closed or self._layout is None:
             return
         state = self._last_state
+        if state is None:
+            return
         transitions = self._static_transitions(state)
         started = time.perf_counter()
-        while (
-            not self._rl.window_should_close()
-            and time.perf_counter() - started < 1.8
-        ):
+        while time.perf_counter() - started < 10.8:
             self._pump_events()
             if self._closed:
                 return
+            self._clock.tick(60)
             self._draw(state, transitions, 1.0, result)
+            self._pg.display.flip()
 
     def should_stop(self) -> bool:
         """Vrai si la fenêtre a été fermée."""
         return self._closed
 
     def close(self) -> None:
-        """Ferme Raylib et libère les textures."""
-        for texture in self._textures.values():
-            if texture is not None:
-                try:
-                    self._rl.unload_texture(texture)
-                except Exception:
-                    pass
+        """Ferme Pygame."""
         try:
-            self._rl.close_window()
+            self._pg.quit()
         except Exception:
             pass
 
@@ -218,12 +169,14 @@ class RaylibVisualizer(Visualizer):
 
     def _pump_events(self) -> None:
         """Traite les événements clavier et fenêtre."""
-        if self._rl.window_should_close():
-            self._closed = True
-        if self._rl.is_key_pressed(self._rl.KEY_ESCAPE):
-            self._closed = True
-        if self._rl.is_key_pressed(self._rl.KEY_SPACE):
-            self._paused = not self._paused
+        for event in self._pg.event.get():
+            if event.type == self._pg.QUIT:
+                self._closed = True
+            elif event.type == self._pg.KEYDOWN:
+                if event.key == self._pg.K_ESCAPE:
+                    self._closed = True
+                elif event.key == self._pg.K_SPACE:
+                    self._paused = not self._paused
 
     def _draw(
         self,
@@ -233,10 +186,13 @@ class RaylibVisualizer(Visualizer):
         result: SimulationResult | None,
     ) -> None:
         """Dessine une image complète."""
-        self._rl.begin_drawing()
-        self._rl.clear_background(self._color(GuiColors.background))
+        self._last_state = state
+        if self._layout is None:
+            return
+        screen = self._screen
+        screen.fill(GuiColors.background)
         self._draw_header(state)
-        self._draw_paths(transitions)
+        self._draw_paths(state, transitions)
         self._draw_connections(state)
         self._draw_zones(state)
         self._draw_drones(transitions, ratio)
@@ -244,20 +200,19 @@ class RaylibVisualizer(Visualizer):
         if self._paused:
             self._text(
                 "PAUSE",
-                self.width / 2,
-                self.height / 2,
+                (self.width / 2, self.height / 2),
                 54,
                 GuiColors.edge_active,
                 center=True,
             )
         if result is not None:
             self._draw_result(result)
-        self._rl.end_drawing()
 
     def _draw_header(self, state: RenderState) -> None:
         """Bandeau supérieur avec les compteurs."""
-        self._rl.draw_rectangle(
-            0, 0, self.width, 100, self._color(GuiColors.panel)
+        self._rect(
+            (0, 0, self.width, 100),
+            GuiColors.panel,
         )
         self._line(
             (0, 100),
@@ -267,8 +222,7 @@ class RaylibVisualizer(Visualizer):
         )
         self._text(
             f"FLY-IN - {state.map_name}",
-            28,
-            18,
+            (28, 18),
             30,
             GuiColors.text,
         )
@@ -277,33 +231,41 @@ class RaylibVisualizer(Visualizer):
             f"Livrés {state.delivered}/{state.total_drones}   "
             f"Mouvements {state.moves}   Attentes {state.waits}   "
             f"En vol {state.in_flight}",
-            28,
-            58,
+            (28, 58),
             21,
             GuiColors.muted,
         )
         self._text(
-            "ESPACE : pause    ECHAP : quitter",
-            self.width - 28,
-            24,
+            "ESPACE : pause    ÉCHAP : quitter",
+            (self.width - 28, 24),
             18,
             GuiColors.muted,
             right=True,
         )
 
     def _draw_paths(
-        self, transitions: tuple[DroneTransition, ...]
+        self,
+        state: RenderState,
+        transitions: tuple[DroneTransition, ...],
     ) -> None:
         """Dessine les itinéraires prévus en transparence."""
-        self._rl.begin_blend_mode(self._rl.BLEND_ALPHA)
+        if self._layout is None:
+            return
+        surface = self._pg.Surface(
+            (self.width, self.height), self._pg.SRCALPHA
+        )
         for transition in transitions:
-            points = transition.route_points
-            if len(points) < 2:
+            if len(transition.route_points) < 2:
                 continue
-            color = self._color(transition.color, 40)
-            for first, second in zip(points, points[1:]):
-                self._line(first, second, color, 2)
-        self._rl.end_blend_mode()
+            color = GuiColors.with_alpha(transition.color, 35)
+            self._pg.draw.lines(
+                surface,
+                color,
+                False,
+                transition.route_points,
+                2,
+            )
+        self._screen.blit(surface, (0, 0))
 
     def _draw_connections(self, state: RenderState) -> None:
         """Dessine les connexions du graphe."""
@@ -317,17 +279,18 @@ class RaylibVisualizer(Visualizer):
         for connection in state.graph.connections():
             first = self._layout.zone_point(connection.zone_a)
             second = self._layout.zone_point(connection.zone_b)
-            is_active = connection.label in active
             color = (
-                GuiColors.edge_active if is_active else GuiColors.edge
+                GuiColors.edge_active
+                if connection.label in active
+                else GuiColors.edge
             )
-            self._line(first, second, color, 4 if is_active else 2)
+            width = 4 if connection.label in active else 2
+            self._line(first, second, color, width)
             if connection.max_link_capacity > 1:
                 middle = self._layout.connection_midpoint(connection)
                 self._text(
                     f"x{connection.max_link_capacity}",
-                    middle[0] + 6,
-                    middle[1] - 18,
+                    (middle[0] + 6, middle[1] - 18),
                     15,
                     GuiColors.muted,
                 )
@@ -368,21 +331,21 @@ class RaylibVisualizer(Visualizer):
             elif zone.zone_type is ZoneType.BLOCKED:
                 label = "X"
 
+            # On alterne les étiquettes au-dessus et en dessous des zones :
+            # sur la carte challenger, les zones sont très nombreuses.
             above = (zone.x + zone.y) % 2 == 0
-            name_y = point[1] - radius - 22 if above else point[1] + radius + 8
-            info_y = point[1] + radius + 8 if above else point[1] - radius - 22
+            name_y = point[1] - radius - 8 if above else point[1] + radius + 8
+            info_y = point[1] + radius + 8 if above else point[1] - radius - 18
             self._text(
                 self._layout.short_name(zone),
-                point[0],
-                name_y,
-                13,
+                (point[0], name_y),
+                12,
                 GuiColors.text,
                 center=True,
             )
             self._text(
                 label,
-                point[0],
-                info_y,
+                (point[0], info_y),
                 11,
                 GuiColors.muted,
                 center=True,
@@ -404,42 +367,31 @@ class RaylibVisualizer(Visualizer):
             texture = self._texture(transition.drone_id)
             if texture is not None:
                 self._circle_outline(point, 17, transition.color, 2)
-                width = float(getattr(texture, "width", 64))
-                height = float(getattr(texture, "height", 64))
-                source = self._rl.Rectangle(0.0, 0.0, width, height)
-                dest = self._rl.Rectangle(
-                    point[0] - 20.0, point[1] - 20.0, 40.0, 40.0
+                rect = texture.get_rect(
+                    center=(int(point[0]), int(point[1]))
                 )
-                origin = self._rl.Vector2(0.0, 0.0)
-                self._rl.draw_texture_pro(
-                    texture,
-                    source,
-                    dest,
-                    origin,
-                    0.0,
-                    self._color(GuiColors.white),
-                )
+                self._screen.blit(texture, rect)
             else:
                 self._circle(point, 10, transition.color)
                 self._circle_outline(point, 10, GuiColors.white, 2)
             self._text(
                 transition.label,
-                point[0],
-                point[1] - 35,
+                (point[0], point[1] - 30),
                 16,
                 GuiColors.white,
                 center=True,
             )
 
     def _texture(self, drone_id: int) -> Any:
-        """Charge la texture du drone, ou retourne ``None``."""
+        """Charge l'image du drone, ou retourne ``None``."""
         if drone_id in self._textures:
             return self._textures[drone_id]
         path = self._assets.path_for(drone_id)
         texture: Any = None
         if path is not None:
             try:
-                texture = self._rl.load_texture(str(path))
+                texture = self._pg.image.load(str(path)).convert_alpha()
+                texture = self._pg.transform.smoothscale(texture, (40, 40))
             except Exception:
                 texture = None
         self._textures[drone_id] = texture
@@ -458,40 +410,35 @@ class RaylibVisualizer(Visualizer):
         x = 28
         for label, color in items:
             self._circle((x, y), 7, color)
-            self._text(label, x + 14, y - 9, 15, GuiColors.muted)
+            self._text(label, (x + 14, y - 9), 15, GuiColors.muted)
             x += 145
 
     def _draw_result(self, result: SimulationResult) -> None:
         """Affiche un panneau de fin par-dessus la carte."""
-        self._rl.draw_rectangle(
-            0,
-            0,
-            self.width,
-            self.height,
-            self._color((0, 0, 0), 160),
+        overlay = self._pg.Surface(
+            (self.width, self.height), self._pg.SRCALPHA
         )
-        status = "TERMINE" if result.success else "ARRETE"
+        overlay.fill((0, 0, 0, 150))
+        self._screen.blit(overlay, (0, 0))
+        status = "TERMINÉ" if result.success else "ARRÊTÉ"
         self._text(
             status,
-            self.width / 2,
-            self.height / 2 - 70,
+            (self.width / 2, self.height / 2 - 50),
             58,
             GuiColors.green if result.success else GuiColors.red,
             center=True,
         )
         self._text(
             f"{result.turns} tours - {result.delivered}/"
-            f"{result.total_drones} drones livres",
-            self.width / 2,
-            self.height / 2,
+            f"{result.total_drones} drones livrés",
+            (self.width / 2, self.height / 2 + 10),
             26,
             GuiColors.text,
             center=True,
         )
         self._text(
             result.stats.summary(),
-            self.width / 2,
-            self.height / 2 + 40,
+            (self.width / 2, self.height / 2 + 50),
             20,
             GuiColors.muted,
             center=True,
@@ -500,23 +447,30 @@ class RaylibVisualizer(Visualizer):
     def _text(
         self,
         text: str,
-        x: float,
-        y: float,
+        position: tuple[float, float],
         size: int,
         color: tuple[int, int, int],
         *,
         center: bool = False,
         right: bool = False,
     ) -> None:
-        """Dessine du texte, avec alignement optionnel."""
-        text_color = self._color(color)
-        width = self._rl.measure_text(text, size)
-        draw_x = int(x)
+        """Dessine du texte avec une police mise en cache."""
+        font = self._font(size)
+        surface = font.render(text, True, color)
+        rect = surface.get_rect()
         if center:
-            draw_x -= width // 2
+            rect.center = (int(position[0]), int(position[1]))
         elif right:
-            draw_x -= width
-        self._rl.draw_text(text, draw_x, int(y), size, text_color)
+            rect.topright = (int(position[0]), int(position[1]))
+        else:
+            rect.topleft = (int(position[0]), int(position[1]))
+        self._screen.blit(surface, rect)
+
+    def _font(self, size: int) -> Any:
+        """Retourne une police de la taille demandée."""
+        if size not in self._fonts:
+            self._fonts[size] = self._pg.font.Font(None, size)
+        return self._fonts[size]
 
     def _circle(
         self,
@@ -525,11 +479,11 @@ class RaylibVisualizer(Visualizer):
         color: tuple[int, int, int],
     ) -> None:
         """Dessine un cercle plein."""
-        self._rl.draw_circle(
-            int(point[0]),
-            int(point[1]),
-            radius,
-            self._color(color),
+        self._pg.draw.circle(
+            self._screen,
+            color,
+            (int(point[0]), int(point[1])),
+            int(radius),
         )
 
     def _circle_outline(
@@ -540,49 +494,34 @@ class RaylibVisualizer(Visualizer):
         width: int,
     ) -> None:
         """Dessine le contour d'un cercle."""
-        self._rl.draw_circle_lines(
-            int(point[0]),
-            int(point[1]),
-            radius,
-            self._color(color),
+        self._pg.draw.circle(
+            self._screen,
+            color,
+            (int(point[0]), int(point[1])),
+            int(radius),
+            width,
         )
-        if width > 1:
-            self._rl.draw_circle_lines(
-                int(point[0]),
-                int(point[1]),
-                radius - 1,
-                self._color(color),
-            )
 
     def _line(
         self,
         start: tuple[float, float],
         end: tuple[float, float],
-        color: Any,
+        color: tuple[int, ...],
         width: int,
     ) -> None:
-        """Dessine une ligne épaisse."""
-        start_vec = self._rl.Vector2(start[0], start[1])
-        end_vec = self._rl.Vector2(end[0], end[1])
-        render_color = (
-            self._color(color) if isinstance(color, tuple) else color
-        )
-        self._rl.draw_line_ex(
-            start_vec,
-            end_vec,
-            float(width),
-            render_color,
+        """Dessine une ligne."""
+        self._pg.draw.line(
+            self._screen,
+            color,
+            (int(start[0]), int(start[1])),
+            (int(end[0]), int(end[1])),
+            width,
         )
 
-    def _color(
+    def _rect(
         self,
-        color: tuple[int, ...],
-        alpha: int = 255,
-    ) -> Any:
-        """Convertit un tuple RGB en couleur Raylib."""
-        red = int(color[0])
-        green = int(color[1])
-        blue = int(color[2])
-        if len(color) > 3:
-            alpha = int(color[3])
-        return self._rl.Color(red, green, blue, alpha)
+        rect: tuple[int, int, int, int],
+        color: tuple[int, int, int],
+    ) -> None:
+        """Dessine un rectangle plein."""
+        self._pg.draw.rect(self._screen, color, rect)

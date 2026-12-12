@@ -18,8 +18,8 @@ import heapq
 from itertools import cycle
 from typing import Mapping, Sequence
 
-from flyin.errors import NoPathError
-from flyin.models import Connection, Drone, Graph, Route, Zone
+from errors import NoPathError
+from models import Connection, Drone, Graph, Route, Zone
 
 
 class Pathfinder:

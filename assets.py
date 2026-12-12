@@ -31,7 +31,7 @@ class DroneAssets:
     """Retrouve l'image d'un drone."""
 
     def __init__(self, root: Path | None = None) -> None:
-        self.root = root or Path("assets/drones")
+        self.root = root or Path(".")
         self.config = self._load_config()
 
     def _load_config(self) -> AssetConfig:

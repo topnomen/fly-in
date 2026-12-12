@@ -9,7 +9,6 @@ description = "Simulation de routage de drones dans un reseau de zones"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "42 student" }]
-license = { text = "MIT" }
 dependencies = [
     "pydantic>=2.6",
 ]
@@ -18,6 +17,7 @@ dependencies = [
 dev = [
     "flake8>=6.0",
     "mypy>=1.8",
+    "pytest>=8.0",
 ]
 pygame = [
     "pygame>=2.5",
@@ -30,22 +30,27 @@ gui = [
     "raylib>=5.0",
 ]
 
-[project.scripts]
-fly-in = "flyin.main:main"
+# Le projet est lance avec "python3 main.py" ou via le Makefile.
+# On ne declare donc pas de point d'entree "console_scripts" : installer
+# un module de premier niveau "main" polluerait le site-packages global.
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+# Le projet est plat : les modules Python sont a la racine, il n'y a donc
+# aucun paquet a trouver. On desactive la recherche automatique.
+packages = []
+
+[tool.setuptools.package-data]
+"*" = ["*.png", "*.json"]
 
 [tool.mypy]
 python_version = "3.10"
 plugins = ["pydantic.mypy"]
-explicit_package_bases = true
-mypy_path = "src"
-exclude = ["^src/__init__\\.py$", "^src/__main__\\.py$"]
 warn_return_any = true
 warn_unused_ignores = true
 ignore_missing_imports = true
 disallow_untyped_defs = true
 check_untyped_defs = true
-[tool.setuptools.package-data]
-flyin = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["test_flyin.py"]
+python_files = ["test_*.py"]

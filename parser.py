@@ -34,8 +34,8 @@ from pydantic import (
     model_validator,
 )
 
-from flyin.errors import GraphError, ParseError, ValidationError
-from flyin.models import (
+from errors import GraphError, ParseError, ValidationError
+from models import (
     Connection,
     Graph,
     Zone,
@@ -215,7 +215,7 @@ class Parser:
         try:
             return CountInput(value=raw.strip()).value
         except PydanticError as exc:
-            self._fail(number, text, self._pydantic_error(exc))
+            self._fail(number, text, self._pydantic_error(exc, "nb_drones"))
 
     def _zone(
         self,
@@ -248,7 +248,17 @@ class Parser:
                 max_drones=metadata.get("max_drones", "1"),
             )
         except PydanticError as exc:
-            self._fail(number, text, self._pydantic_error(exc))
+            label = self._field_label(
+                exc,
+                {
+                    "name": "nom de zone",
+                    "x": "coordonnée x",
+                    "y": "coordonnée y",
+                    "kind": "zone",
+                    "max_drones": "max_drones",
+                },
+            )
+            self._fail(number, text, self._pydantic_error(exc, label))
 
         if role in (ZoneRole.START, ZoneRole.END):
             if data.kind is ZoneType.BLOCKED:
@@ -295,7 +305,15 @@ class Parser:
                 label=parts[0],
             )
         except PydanticError as exc:
-            self._fail(number, text, self._pydantic_error(exc))
+            label = self._field_label(
+                exc,
+                {
+                    "first": "nom de zone",
+                    "second": "nom de zone",
+                    "capacity": "max_link_capacity",
+                },
+            )
+            self._fail(number, text, self._pydantic_error(exc, label))
 
         if data.first not in zones:
             self._fail(number, text, f"zone inconnue : '{data.first}'")
@@ -337,23 +355,40 @@ class Parser:
             values[key] = value
         return core, values
 
-    def _pydantic_error(self, exc: PydanticError) -> str:
-        """Transforme une erreur pydantic en message court."""
+    def _pydantic_error(self, exc: PydanticError, label: str) -> str:
+        """Transforme une erreur pydantic en message clair.
+
+        ``label`` est le nom du champ tel qu'il apparaît dans le fichier
+        (``nb_drones``, ``max_drones``, ``max_link_capacity``, ``x``,
+        ``y``...). Le message final cite toujours ce nom.
+        """
         error = exc.errors()[0]
-        field = ".".join(str(item) for item in error["loc"])
-        message = str(error["msg"])
-        if error["type"] == "enum" and field == "kind":
-            message = "type de zone inconnu"
-        elif error["type"] in ("int_parsing", "int_type") and field in (
-            "x",
-            "y",
-        ):
-            message = "coordonnée invalide (entier attendu)"
-        elif error["type"] in ("int_parsing", "int_type"):
-            message = "entier attendu"
-        elif error["type"] == "greater_than_equal":
-            message = "valeur positive attendue"
-        return f"{field}: {message}" if field else message
+        kind = str(error["type"])
+        if kind == "enum":
+            return f"{label} invalide : type de zone inconnu"
+        if kind in ("int_parsing", "int_type"):
+            return f"{label} invalide : un entier est attendu"
+        if kind in ("greater_than", "greater_than_equal"):
+            return f"{label} invalide : un entier positif est attendu"
+        detail = str(error["msg"])
+        # Les messages pydantic des validateurs de modèle commencent par
+        # "Value error, ..." : on retire ce préfixe pour rester lisible.
+        prefix = "Value error, "
+        if detail.startswith(prefix):
+            detail = detail[len(prefix):]
+        return f"{label} invalide : {detail}"
+
+    def _field_label(self, exc: PydanticError, labels: dict[str, str]) -> str:
+        """Retourne le nom lisible du champ qui a échoué.
+
+        Certains validateurs pydantic (validateur de modèle) ne donnent aucun
+        chemin de champ : dans ce cas on renvoie le libellé par défaut.
+        """
+        location = exc.errors()[0]["loc"]
+        if not location:
+            return "valeur"
+        field = str(location[0])
+        return labels.get(field, field)
 
     def _fail(self, number: int, text: str, message: str) -> NoReturn:
         """Lève une erreur de parsing."""

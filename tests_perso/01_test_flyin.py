@@ -12,21 +12,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
-from flyin.errors import ParseError  # noqa: E402
-from flyin.models import Drone, Route  # noqa: E402
-from flyin.output import Output  # noqa: E402
-from flyin.main import parse_args  # noqa: E402
-from flyin.parser import Parser  # noqa: E402
-from flyin.pathfinding import Pathfinder, RouteAllocator  # noqa: E402
-from flyin.simulation import (  # noqa: E402
+from errors import ParseError  # noqa: E402
+from models import Drone, Route  # noqa: E402
+from output import Output  # noqa: E402
+from main import parse_args  # noqa: E402
+from parser import Parser  # noqa: E402
+from pathfinding import Pathfinder, RouteAllocator  # noqa: E402
+from simulation import (  # noqa: E402
     Scheduler,
     Simulation,
     SimulationConfig,
 )
-from flyin.visualization import NullVisualizer, Visualizer  # noqa: E402
+from base import NullVisualizer, Visualizer  # noqa: E402
 
 
 def build(
@@ -131,7 +131,7 @@ class ParserTests(unittest.TestCase):
                 "end_hub: e 1 0\n"
                 "hub: a x 0\n"
                 "connection: s-a\n",
-                "coordonnée invalide",
+                "coordonnée x invalide",
             ),
         ]
         for text, expected in cases:

@@ -17,8 +17,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from flyin.errors import DeadlockError, SimulationError
-from flyin.models import (
+from errors import DeadlockError, SimulationError
+from models import (
     ActionKind,
     Connection,
     Drone,
@@ -31,8 +31,8 @@ from flyin.models import (
     TurnRecord,
     Zone,
 )
-from flyin.output import Output
-from flyin.visualization.base import Visualizer
+from output import Output
+from base import Visualizer
 
 
 @dataclass(frozen=True, slots=True)

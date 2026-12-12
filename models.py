@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Iterable, Mapping
 
-from flyin.errors import GraphError, NoPathError
+from errors import GraphError, NoPathError
 
 
 class ZoneType(str, Enum):
@@ -233,13 +233,6 @@ class Route:
 
     zones: tuple[Zone, ...]
     cost: int
-
-    def next_after(self, zone: Zone) -> Zone | None:
-        """Retourne la zone suivante après ``zone``."""
-        for index, item in enumerate(self.zones):
-            if item.name == zone.name and index + 1 < len(self.zones):
-                return self.zones[index + 1]
-        return None
 
     def remaining_cost(self, index: int) -> int:
         """Coût restant après la zone d'indice ``index``."""

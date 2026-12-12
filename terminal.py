@@ -12,12 +12,12 @@ import sys
 import time
 from typing import TextIO, TYPE_CHECKING
 
-from flyin.models import DroneState, Zone, ZoneType
-from flyin.models import DroneSnapshot, RenderState, TurnRecord
-from flyin.visualization.base import Visualizer
+from models import DroneState, Zone, ZoneType
+from models import DroneSnapshot, RenderState, TurnRecord
+from base import Visualizer
 
 if TYPE_CHECKING:
-    from flyin.simulation import SimulationResult
+    from simulation import SimulationResult
 
 
 _COLOR_CODES: dict[str, int] = {
@@ -47,12 +47,6 @@ class AnsiPalette:
             return text
         prefix = "\x1b[1;" if bold else "\x1b["
         return f"{prefix}38;5;{code}m{text}\x1b[0m"
-
-    def dim(self, text: str) -> str:
-        """Affiche un texte en gris léger."""
-        if not self.enabled:
-            return text
-        return f"\x1b[2m{text}\x1b[0m"
 
     def zone_code(self, zone: Zone) -> int:
         """Choisit la couleur d'une zone.
@@ -94,6 +88,7 @@ class TerminalVisualizer(Visualizer):
         animate: bool = False,
         delay: float = 0.1,
         width: int = 96,
+        capacity_info: bool = False,
     ) -> None:
         self.stream = stream or sys.stderr
         self.enabled = color and self.stream.isatty()
@@ -101,6 +96,7 @@ class TerminalVisualizer(Visualizer):
         self.animate = animate and self.stream.isatty()
         self.delay = delay
         self.width = width
+        self.capacity_info = capacity_info
         self._started = time.perf_counter()
 
     def on_start(self, state: RenderState) -> None:
@@ -143,6 +139,25 @@ class TerminalVisualizer(Visualizer):
         self.stream.write("\n".join(lines) + "\n")
         self.stream.flush()
 
+    def _capacity_lines(self, state: RenderState) -> list[str]:
+        """Affiche les infos de capacité pour chaque zone et connexion."""
+        lines = ["INFOS CAPACITÉ"]
+        for zone in state.graph.zones():
+            cap = "∞" if zone.capacity is None else str(zone.capacity)
+            occ = state.occupancy.zone_count(zone)
+            reserved = state.occupancy.reserved(zone, state.turn + 1)
+            reserved_str = f" (+{reserved} réservé)" if reserved > 0 else ""
+            lines.append(
+                f"  {zone.name:<20} cap={cap:<3} occ={occ:<2}{reserved_str}"
+            )
+        for connection in state.graph.connections():
+            load = state.occupancy.link_count(connection)
+            cap_str = str(connection.max_link_capacity)
+            lines.append(
+                f"  {connection.label:<20} cap={cap_str:<3} used={load}"
+            )
+        return lines
+
     def _frame(
         self, state: RenderState, record: TurnRecord | None
     ) -> list[str]:
@@ -166,6 +181,9 @@ class TerminalVisualizer(Visualizer):
         lines.append("-" * self.width)
         lines.extend(self._drones_lines(state))
         lines.append("-" * self.width)
+        if self.capacity_info:
+            lines.extend(self._capacity_lines(state))
+            lines.append("-" * self.width)
         if record is not None:
             line = record.line()
             lines.append(f"T{record.turn:02d}  {line or '(aucun mouvement)'}")

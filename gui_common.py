@@ -20,8 +20,8 @@ import os
 import sys
 from dataclasses import dataclass
 
-from flyin.errors import GuiUnavailable
-from flyin.models import (
+from errors import GuiUnavailable
+from models import (
     ActionKind,
     Connection,
     DroneState,

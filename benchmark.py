@@ -1,22 +1,19 @@
 """Benchmark des cartes de ``data/maps``."""
 
-from __future__ import annotations
-
 import sys
 import time
 from pathlib import Path
 
-from flyin.errors import FlyInError
-from flyin.models import Drone, Route
-from flyin.output import NullOutput
-from flyin.parser import Parser
-from flyin.pathfinding import Pathfinder, RouteAllocator
-from flyin.simulation import (
+from models import Drone, Route
+from parser import Parser
+from pathfinding import Pathfinder, RouteAllocator
+from simulation import (
     Scheduler,
     Simulation,
     SimulationConfig,
 )
-from flyin.visualization import NullVisualizer
+from base import NullVisualizer
+from output import NullOutput
 
 
 class BenchmarkRunner:
@@ -29,21 +26,19 @@ class BenchmarkRunner:
         """Lance le benchmark."""
         print(
             f"{'carte':<42} {'drones':>6} {'tours':>6} "
-            f"{'livrés':>7} {'temps':>9}"
+            f"{'livrés':>7} {'temps':>9}", flush=True
         )
-        errors = 0
         for path in self.maps:
             try:
                 drones, turns, delivered, elapsed = self._one(path)
-            except FlyInError as exc:
-                errors += 1
-                print(f"{path.name:<42} ERREUR: {exc}")
-                continue
+            except Exception as exc:
+                print(f"{path.name:<42} ERREUR: {exc}", flush=True)
+                return 1
             print(
                 f"{path.name:<42} {drones:>6} {turns:>6} "
-                f"{delivered:>7} {elapsed:>8.4f}s"
+                f"{delivered:>7} {elapsed:>8.4f}s", flush=True
             )
-        return 0 if errors == 0 else 1
+        return 0
 
     def _one(self, path: Path) -> tuple[int, int, int, float]:
         """Exécute une carte."""
@@ -80,8 +75,8 @@ class BenchmarkRunner:
 
 
 def main() -> int:
-    """Point d'entrée."""
-    root = Path(__file__).resolve().parents[1] / "data" / "maps"
+    """Point d'entrée : joue toutes les cartes de ``data/maps``."""
+    root = Path(__file__).resolve().parent / "data" / "maps"
     maps = sorted(root.glob("*/*.txt"))
     return BenchmarkRunner(maps).run()
 

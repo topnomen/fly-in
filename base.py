@@ -9,10 +9,10 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
-from flyin.models import RenderState, TurnRecord
+from models import RenderState, TurnRecord
 
 if TYPE_CHECKING:
-    from flyin.simulation import SimulationResult
+    from simulation import SimulationResult
 
 
 class Visualizer(ABC):

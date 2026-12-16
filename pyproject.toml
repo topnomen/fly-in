@@ -49,6 +49,9 @@ ignore_missing_imports = true
 disallow_untyped_defs = true
 check_untyped_defs = true
 
+[tool.uv]
+package-mode = false
+
 [tool.pytest.ini_options]
 testpaths = ["test_flyin.py"]
 python_files = ["test_*.py"]

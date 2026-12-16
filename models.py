@@ -1,16 +1,16 @@
-"""Objets de base de Fly-in.
+"""Fly-in core objects.
 
-Tout le projet utilise ces objets :
+The project uses these objects:
 
-- ``Zone`` : une zone de la carte ;
-- ``Connection`` : un lien entre deux zones ;
-- ``Graph`` : la carte complète ;
-- ``Route`` : un chemin ;
-- ``Drone`` : un drone vivant ;
-- ``Move`` et ``TurnRecord`` : ce qui s'est passé pendant un tour.
+- ``Zone``: a map zone;
+- ``Connection``: a link between two zones;
+- ``Graph``: the complete map;
+- ``Route``: a path;
+- ``Drone``: a living drone;
+- ``Move`` and ``TurnRecord``: what happened during a turn.
 
-Les objets ``Zone``, ``Connection``, ``Graph`` et ``Route`` ne changent pas
-pendant la simulation. Les drones, eux, changent de position à chaque tour.
+``Zone``, ``Connection``, ``Graph``, and ``Route`` are immutable
+during simulation. Drones change position each turn.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from errors import GraphError, NoPathError
 
 
 class ZoneType(str, Enum):
-    """Les quatre types de zone du sujet."""
+    """The four zone types from the subject."""
 
     NORMAL = "normal"
     BLOCKED = "blocked"
@@ -33,7 +33,7 @@ class ZoneType(str, Enum):
 
 
 class ZoneRole(str, Enum):
-    """Le rôle spécial d'une zone."""
+    """Special role of a zone."""
 
     START = "start"
     END = "end"
@@ -41,7 +41,7 @@ class ZoneRole(str, Enum):
 
 
 class DroneState(str, Enum):
-    """État d'un drone."""
+    """Drone state."""
 
     IN_ZONE = "in_zone"
     IN_FLIGHT = "in_flight"
@@ -49,7 +49,7 @@ class DroneState(str, Enum):
 
 
 class ActionKind(str, Enum):
-    """Action visible dans un tour."""
+    """Action visible in a turn."""
 
     MOVE = "move"
     TRANSIT = "transit"
@@ -58,7 +58,7 @@ class ActionKind(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class Zone:
-    """Une zone de la carte."""
+    """A map zone."""
 
     name: str
     x: int
@@ -70,14 +70,14 @@ class Zone:
 
     @property
     def capacity(self) -> int | None:
-        """Capacité de la zone. ``None`` signifie « infinie »."""
+        """Zone capacity. ``None`` means infinite."""
         if self.role in (ZoneRole.START, ZoneRole.END):
             return None
         return self.max_drones
 
     @property
     def entry_cost(self) -> int | None:
-        """Coût pour entrer dans la zone. ``None`` = bloquée."""
+        """Cost to enter the zone. ``None`` = blocked."""
         if self.zone_type is ZoneType.BLOCKED:
             return None
         if self.zone_type is ZoneType.RESTRICTED:
@@ -86,23 +86,23 @@ class Zone:
 
     @property
     def is_blocked(self) -> bool:
-        """Vrai si la zone est bloquée."""
+        """True if the zone is blocked."""
         return self.zone_type is ZoneType.BLOCKED
 
     @property
     def is_restricted(self) -> bool:
-        """Vrai si la zone est restricted."""
+        """True if the zone is restricted."""
         return self.zone_type is ZoneType.RESTRICTED
 
     @property
     def is_priority(self) -> bool:
-        """Vrai si la zone est priority."""
+        """True if the zone is priority."""
         return self.zone_type is ZoneType.PRIORITY
 
 
 @dataclass(frozen=True, slots=True)
 class Connection:
-    """Un lien bidirectionnel entre deux zones."""
+    """A bidirectional link between two zones."""
 
     zone_a: Zone
     zone_b: Zone
@@ -110,7 +110,7 @@ class Connection:
     label: str = ""
 
     def __post_init__(self) -> None:
-        """Donne un libellé par défaut."""
+        """Set a default label if none provided."""
         if not self.label:
             object.__setattr__(
                 self, "label", f"{self.zone_a.name}-{self.zone_b.name}"
@@ -118,38 +118,47 @@ class Connection:
 
     @property
     def key(self) -> tuple[str, str]:
-        """Clé indépendante du sens (pour détecter les doublons)."""
+        """Return a direction-independent key for duplicate detection."""
         names = sorted((self.zone_a.name, self.zone_b.name))
         return (names[0], names[1])
 
     def other(self, zone: Zone) -> Zone:
-        """Retourne l'autre extrémité du lien."""
+        """Return the other end of the link."""
         if zone.name == self.zone_a.name:
             return self.zone_b
         if zone.name == self.zone_b.name:
             return self.zone_a
-        raise GraphError(f"zone '{zone.name}' absente du lien '{self.label}'")
+        raise GraphError(f"zone '{zone.name}' not in link '{self.label}'")
 
 
 class Graph:
-    """La carte complète : zones, liens et voisins."""
+    """Complete map: zones, links, and neighbors."""
 
     def __init__(
         self,
         zones: Iterable[Zone],
         connections: Iterable[Connection],
     ) -> None:
+        """Build the graph.
+
+        Args:
+            zones: All zones in the map.
+            connections: All connections between zones.
+
+        Raises:
+            GraphError: If the graph is invalid (duplicates, missing start/end, etc.).
+        """
         self._zones: dict[str, Zone] = {}
         for zone in zones:
             if zone.name in self._zones:
-                raise GraphError(f"nom de zone en double : '{zone.name}'")
+                raise GraphError(f"duplicate zone name: '{zone.name}'")
             self._zones[zone.name] = zone
 
         self._connections = tuple(connections)
-        self.start = self._one_zone(ZoneRole.START, "départ")
-        self.end = self._one_zone(ZoneRole.END, "arrivée")
+        self.start = self._one_zone(ZoneRole.START, "start")
+        self.end = self._one_zone(ZoneRole.END, "end")
         if self.start.name == self.end.name:
-            raise GraphError("le départ et l'arrivée doivent être différents")
+            raise GraphError("start and end must be different")
 
         self._links: dict[tuple[str, str], Connection] = {}
         self._neighbors: dict[str, list[Connection]] = {
@@ -157,62 +166,61 @@ class Graph:
         }
         for link in self._connections:
             if link.zone_a.name not in self._zones:
-                raise GraphError(f"zone inconnue : '{link.zone_a.name}'")
+                raise GraphError(f"unknown zone: '{link.zone_a.name}'")
             if link.zone_b.name not in self._zones:
-                raise GraphError(f"zone inconnue : '{link.zone_b.name}'")
+                raise GraphError(f"unknown zone: '{link.zone_b.name}'")
             if link.zone_a.name == link.zone_b.name:
-                raise GraphError(f"auto-boucle interdite : '{link.label}'")
+                raise GraphError(f"self-loop forbidden: '{link.label}'")
             if link.key in self._links:
-                raise GraphError(f"lien en double : '{link.label}'")
+                raise GraphError(f"duplicate link: '{link.label}'")
             self._links[link.key] = link
             self._neighbors[link.zone_a.name].append(link)
             self._neighbors[link.zone_b.name].append(link)
 
         if not self.has_path(self.start, self.end):
             raise NoPathError(
-                f"aucun chemin entre '{self.start.name}' et "
-                f"'{self.end.name}'"
+                f"no path between '{self.start.name}' and '{self.end.name}'"
             )
 
     def _one_zone(self, role: ZoneRole, label: str) -> Zone:
-        """Retourne l'unique zone d'un rôle donné."""
+        """Return the unique zone with a given role."""
         found = [zone for zone in self._zones.values() if zone.role is role]
         if len(found) != 1:
             raise GraphError(
-                f"il faut exactement une zone de {label} "
-                f"(trouvé {len(found)})"
+                f"exactly one {label} zone required "
+                f"(found {len(found)})"
             )
         return found[0]
 
     def zone(self, name: str) -> Zone:
-        """Retourne une zone par son nom."""
+        """Return a zone by name."""
         if name not in self._zones:
-            raise GraphError(f"zone inconnue : '{name}'")
+            raise GraphError(f"unknown zone: '{name}'")
         return self._zones[name]
 
     def zones(self) -> tuple[Zone, ...]:
-        """Retourne toutes les zones."""
+        """Return all zones."""
         return tuple(self._zones.values())
 
     def connections(self) -> tuple[Connection, ...]:
-        """Retourne tous les liens."""
+        """Return all connections."""
         return self._connections
 
     def links_from(self, zone: Zone) -> list[Connection]:
-        """Retourne les liens qui touchent une zone."""
+        """Return links touching a zone."""
         return list(self._neighbors[zone.name])
 
     def neighbors(self, zone: Zone) -> list[Zone]:
-        """Retourne les zones voisines."""
+        """Return neighboring zones."""
         return [link.other(zone) for link in self.links_from(zone)]
 
     def link_between(self, first: Zone, second: Zone) -> Connection | None:
-        """Retourne le lien entre deux zones, ou ``None``."""
+        """Return the link between two zones, or ``None``."""
         names = sorted((first.name, second.name))
         return self._links.get((names[0], names[1]))
 
     def has_path(self, start: Zone, end: Zone) -> bool:
-        """Vrai s'il existe un chemin en ignorant les zones bloquées."""
+        """Return True if a path exists ignoring blocked zones."""
         seen = {start.name}
         queue: deque[Zone] = deque([start])
         while queue:
@@ -229,13 +237,13 @@ class Graph:
 
 @dataclass(frozen=True, slots=True)
 class Route:
-    """Un chemin et son coût en tours."""
+    """A path and its cost in turns."""
 
     zones: tuple[Zone, ...]
     cost: int
 
     def remaining_cost(self, index: int) -> int:
-        """Coût restant après la zone d'indice ``index``."""
+        """Return the cost remaining after the zone at ``index``."""
         total = 0
         for zone in self.zones[index + 1:]:
             if zone.entry_cost is not None:
@@ -245,7 +253,7 @@ class Route:
 
 @dataclass(slots=True)
 class Drone:
-    """Un drone vivant."""
+    """A living drone."""
 
     drone_id: int
     route: Route
@@ -258,23 +266,23 @@ class Drone:
 
     @property
     def name(self) -> str:
-        """Nom affiché, par exemple ``D1``."""
+        """Display name, e.g. ``D1``."""
         return f"D{self.drone_id}"
 
     @property
     def next_zone(self) -> Zone | None:
-        """Zone suivante de l'itinéraire."""
+        """Next zone in the route."""
         if self.route_index + 1 >= len(self.route.zones):
             return None
         return self.route.zones[self.route_index + 1]
 
     @property
     def remaining_cost(self) -> int:
-        """Coût restant estimé."""
+        """Estimated remaining cost."""
         return self.route.remaining_cost(self.route_index)
 
     def move_to(self, zone: Zone) -> None:
-        """Déplace le drone dans une zone voisine."""
+        """Move the drone to a neighboring zone."""
         self.current_zone = zone
         self.route_index += 1
         self.state = DroneState.IN_ZONE
@@ -283,7 +291,7 @@ class Drone:
         self.waited_turns = 0
 
     def start_flight(self, link: Connection, arrival: int) -> None:
-        """Démarre un transit restricted."""
+        """Start a restricted transit."""
         self.current_zone = None
         self.in_flight_on = link
         self.arrival_turn = arrival
@@ -291,7 +299,7 @@ class Drone:
         self.waited_turns = 0
 
     def arrive(self, zone: Zone) -> None:
-        """Termine un transit."""
+        """Complete a transit."""
         self.current_zone = zone
         self.route_index += 1
         self.in_flight_on = None
@@ -300,20 +308,20 @@ class Drone:
         self.waited_turns = 0
 
     def deliver(self) -> None:
-        """Marque le drone comme livré."""
+        """Mark the drone as delivered."""
         self.state = DroneState.DELIVERED
         self.current_zone = None
         self.in_flight_on = None
         self.arrival_turn = None
 
     def wait(self) -> None:
-        """Comptabilise une attente."""
+        """Count a wait turn."""
         self.waited_turns += 1
 
 
 @dataclass(frozen=True, slots=True)
 class Move:
-    """Un mouvement affichable."""
+    """A displayable movement."""
 
     drone_id: int
     kind: ActionKind
@@ -323,7 +331,7 @@ class Move:
     turn: int
 
     def text(self) -> str:
-        """Retourne ``D1-zone`` ou ``D1-connexion``."""
+        """Return ``D1-zone`` or ``D1-connection``."""
         if self.kind is ActionKind.TRANSIT and self.connection is not None:
             return f"D{self.drone_id}-{self.connection.label}"
         if self.to_zone is None:
@@ -333,7 +341,7 @@ class Move:
 
 @dataclass(frozen=True, slots=True)
 class TurnRecord:
-    """Tout ce qui s'est passé pendant un tour."""
+    """Everything that happened during a turn."""
 
     turn: int
     moves: tuple[Move, ...] = ()
@@ -342,14 +350,14 @@ class TurnRecord:
     in_flight: tuple[int, ...] = ()
 
     def line(self) -> str:
-        """Retourne la ligne de sortie obligatoire."""
+        """Return the mandatory output line."""
         moves = sorted(self.moves, key=lambda move: move.drone_id)
         return " ".join(move.text() for move in moves)
 
 
 @dataclass(frozen=True, slots=True)
 class Occupancy:
-    """Photo de l'occupation au début d'un tour."""
+    """Snapshot of occupancy at the start of a turn."""
 
     zone_counts: Mapping[str, int]
     link_usage: Mapping[str, int] = field(default_factory=dict)
@@ -358,21 +366,21 @@ class Occupancy:
     )
 
     def zone_count(self, zone: Zone) -> int:
-        """Nombre de drones dans la zone."""
+        """Return the number of drones in a zone."""
         return self.zone_counts.get(zone.name, 0)
 
     def link_count(self, link: Connection) -> int:
-        """Nombre de drones sur le lien."""
+        """Return the number of drones on a link."""
         return self.link_usage.get(link.label, 0)
 
     def reserved(self, zone: Zone, turn: int) -> int:
-        """Places réservées dans la zone pour un tour futur."""
+        """Return reserved places in a zone for a future turn."""
         return self.reserved_arrivals.get(turn, {}).get(zone.name, 0)
 
 
 @dataclass(frozen=True, slots=True)
 class DroneSnapshot:
-    """Version figée d'un drone pour l'affichage."""
+    """Frozen version of a drone for display."""
 
     drone_id: int
     zone_name: str | None
@@ -387,7 +395,7 @@ class DroneSnapshot:
 
 @dataclass(frozen=True, slots=True)
 class RenderState:
-    """Toutes les informations nécessaires à l'affichage."""
+    """All information needed for display."""
 
     turn: int
     map_name: str

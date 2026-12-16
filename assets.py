@@ -1,15 +1,15 @@
-"""Chargement optionnel des images de drones.
+"""Optional drone image loading.
 
-Les images se trouvent dans ``assets/drones`` à la racine du projet.
-Le fichier ``assets.json`` peut associer un identifiant de drone à une image :
+Images are located in ``assets/drones`` at the project root.
+The ``assets.json`` file can associate a drone identifier with an image:
 
     {
       "default": "default.png",
       "drones": {"1": "drone_1.png", "2": "drone_2.png"}
     }
 
-Si une image manque, le visualiseur dessine un cercle coloré. Le jeu
-fonctionne donc sans aucun asset.
+If an image is missing, the visualizer draws a colored circle. The game
+works without any assets.
 """
 
 from __future__ import annotations
@@ -21,21 +21,27 @@ from pydantic import BaseModel, Field, ValidationError
 
 
 class AssetConfig(BaseModel):
-    """Contenu de ``assets/drones/assets.json``."""
+    """Content of ``assets/drones/assets.json``."""
 
     default: str | None = None
     drones: dict[int, str] = Field(default_factory=dict)
 
 
 class DroneAssets:
-    """Retrouve l'image d'un drone."""
+    """Finds the image for a drone."""
 
     def __init__(self, root: Path | None = None) -> None:
+        """Initialize the asset loader.
+
+        Args:
+            root: Root directory containing assets/drones. Defaults to
+                current directory.
+        """
         self.root = root or Path(".")
         self.config = self._load_config()
 
     def _load_config(self) -> AssetConfig:
-        """Charge le JSON, ou retourne une configuration vide."""
+        """Load the JSON config, or return an empty configuration."""
         path = self.root / "assets.json"
         if not path.is_file():
             return AssetConfig()
@@ -46,7 +52,7 @@ class DroneAssets:
             return AssetConfig()
 
     def path_for(self, drone_id: int) -> Path | None:
-        """Retourne le chemin de l'image, ou ``None``."""
+        """Return the image path for a drone, or ``None`` if not found."""
         name = self.config.drones.get(drone_id)
         if name is None:
             candidate = self.root / f"drone_{drone_id}.png"

@@ -1,15 +1,15 @@
-"""Recherche de chemins et répartition des drones.
+"""Pathfinding and drone distribution.
 
-Le chemin le plus court est calculé avec Dijkstra. Le coût d'une arête est
-le coût de la zone d'arrivée :
+The shortest path is computed with Dijkstra. Edge cost equals
+the entry cost of the destination zone:
 
-- normal = 1 ;
-- priority = 1 (et priorité en cas d'égalité) ;
-- restricted = 2 ;
-- blocked = interdit.
+- normal = 1;
+- priority = 1 (and priority tie-break);
+- restricted = 2;
+- blocked = forbidden.
 
-Pour éviter que tous les drones prennent exactement le même chemin, on
-calcule quelques routes alternatives, puis on les distribue en tourniquet.
+To avoid all drones taking the exact same path, we compute a few
+alternative routes, then distribute them round-robin.
 """
 
 from __future__ import annotations
@@ -23,9 +23,14 @@ from models import Connection, Drone, Graph, Route, Zone
 
 
 class Pathfinder:
-    """Calcule une ou plusieurs routes dans un graphe."""
+    """Compute one or more routes in a graph."""
 
     def __init__(self, graph: Graph) -> None:
+        """Initialize the pathfinder.
+
+        Args:
+            graph: The map graph.
+        """
         self.graph = graph
 
     def shortest(
@@ -34,12 +39,12 @@ class Pathfinder:
         end: Zone,
         penalties: Mapping[tuple[str, str], int] | None = None,
     ) -> Route | None:
-        """Retourne le meilleur chemin, ou ``None``."""
+        """Return the best path, or ``None``."""
         if start.name == end.name:
             return Route((start,), 0)
 
         penalties = penalties or {}
-        # La clé favorise le coût, puis les zones priority.
+        # Key favors cost, then priority zones.
         best: dict[str, tuple[int, int]] = {start.name: (0, 0)}
         previous: dict[str, str] = {}
         queue: list[tuple[int, int, str]] = [(0, 0, start.name)]
@@ -76,14 +81,16 @@ class Pathfinder:
         start: Zone,
         end: Zone,
         *,
-        limit: int = 6,
+        drone_count: int = 6,
         max_extra: int = 1,
     ) -> list[Route]:
-        """Retourne plusieurs routes, dont la meilleure.
+        """Return multiple routes, including the best.
 
-        On pénalise les arêtes déjà utilisées pour obtenir des variantes.
-        On garde seulement les routes à ``max_extra`` tours de la meilleure :
-        cela évite d'envoyer des drones dans des détours inutiles.
+        Penalize already used edges to get variants.
+        Keep only routes within ``max_extra`` turns of the best:
+        this avoids sending drones on useless detours.
+        Search up to ``drone_count`` routes to use all available
+        parallelism.
         """
         first = self.shortest(start, end)
         if first is None:
@@ -93,8 +100,9 @@ class Pathfinder:
         current = first
         seen = {tuple(zone.name for zone in first.zones)}
         penalties: dict[tuple[str, str], int] = {}
+        max_routes = max(drone_count, 6)
 
-        for _ in range(limit * 2):
+        for _ in range(max_routes * 2):
             for link in self._links_of(current):
                 penalties[link.key] = penalties.get(link.key, 0) + 5
             candidate = self.shortest(start, end, penalties)
@@ -105,14 +113,14 @@ class Pathfinder:
                 found.append(candidate)
                 seen.add(names)
             current = candidate
-            if len(found) >= limit:
+            if len(found) >= max_routes:
                 break
 
         found.sort(key=lambda route: route.cost)
         return found
 
     def _links_of(self, route: Route) -> list[Connection]:
-        """Liste les liens empruntés par une route."""
+        """List links used by a route."""
         result: list[Connection] = []
         for first, second in zip(route.zones, route.zones[1:]):
             link = self.graph.link_between(first, second)
@@ -126,18 +134,18 @@ class Pathfinder:
         start: Zone,
         end: Zone,
     ) -> Route:
-        """Reconstruit la route et calcule son vrai coût.
+        """Rebuild the route and compute its true cost.
 
-        Le coût du tas peut contenir des pénalités destinées à trouver une
-        route alternative. Le coût affiché et utilisé pour la répartition
-        doit rester le coût réel de la carte.
+        The heap cost may contain penalties meant to find an
+        alternative route. The displayed cost used for distribution
+        must remain the real map cost.
         """
         names = [end.name]
         current = end.name
         while current != start.name:
             parent = previous.get(current)
             if parent is None:
-                raise NoPathError("route impossible à reconstruire")
+                raise NoPathError("impossible to rebuild route")
             names.append(parent)
             current = parent
         names.reverse()
@@ -149,29 +157,34 @@ class Pathfinder:
 
 
 class RouteAllocator:
-    """Répartit les drones sur les routes candidates."""
+    """Distribute drones across candidate routes."""
 
     def __init__(
         self,
         pathfinder: Pathfinder,
         *,
-        limit: int = 6,
         max_extra: int = 1,
     ) -> None:
+        """Initialize the allocator.
+
+        Args:
+            pathfinder: The pathfinder to use.
+            max_extra: Maximum extra turns allowed for alternative routes.
+        """
         self.pathfinder = pathfinder
-        self.limit = limit
         self.max_extra = max_extra
 
     def assign(
         self, drones: Sequence[Drone], start: Zone, end: Zone
     ) -> list[Route]:
-        """Assigne les routes en tourniquet et retourne la liste."""
+        """Assign routes round-robin and return the list."""
+        drone_count = len(drones)
         routes = self.pathfinder.routes(
-            start, end, limit=self.limit, max_extra=self.max_extra
+            start, end, drone_count=drone_count, max_extra=self.max_extra
         )
         if not routes:
             raise NoPathError(
-                f"aucun chemin entre '{start.name}' et '{end.name}'"
+                f"no path between '{start.name}' and '{end.name}'"
             )
         for drone, route in zip(drones, cycle(routes)):
             drone.route = route

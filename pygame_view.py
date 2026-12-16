@@ -1,10 +1,10 @@
-"""Visualiseur Pygame animé.
+"""Animated Pygame visualizer.
 
-La fenêtre montre la carte, les zones, les connexions et les drones. À
-chaque tour, chaque drone est interpolé entre sa position de départ et sa
-position d'arrivée : on voit donc les drones voler d'un point à l'autre.
+The window shows the map, zones, connections, and drones. Each turn,
+every drone is interpolated between its start and end position: you
+see the drones fly from point to point.
 
-Commandes : ESPACE pour mettre en pause, ÉCHAP pour quitter.
+Controls: SPACE to pause, ESC to quit.
 """
 
 from __future__ import annotations
@@ -28,13 +28,13 @@ from gui_common import (
     ensure_display,
 )
 
-# Pygame affiche sinon un banner sur stdout, ce qui casserait la sortie
-# obligatoire ``D1-A``. Il faut le désactiver avant l'import du module.
+# Pygame prints a banner on stdout, which would break the mandatory
+# ``D1-A`` output. Disable it before importing the module.
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-# Mesa (pilote graphique Linux) écrit des messages de diagnostic verbeux sur
-# stderr ("Failed to query drm device", etc.). On impose le rendu logiciel
-# pour les couper : la sortie reste propre pendant la défense.
+# Mesa (Linux graphics driver) prints verbose diagnostics on
+# stderr ("Failed to query drm device", etc.). Force software
+# rendering to silence them: output stays clean during defense.
 os.environ.setdefault("MESA_DEBUG", "silent")
 os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
 
@@ -43,7 +43,7 @@ if TYPE_CHECKING:
 
 
 class PygameVisualizer(Visualizer):
-    """Affiche la simulation dans une fenêtre Pygame."""
+    """Display the simulation in a Pygame window."""
 
     def __init__(
         self,
@@ -53,12 +53,20 @@ class PygameVisualizer(Visualizer):
         turn_delay: float = 0.55,
         title: str = "Fly-in",
     ) -> None:
+        """Initialize the visualizer.
+
+        Args:
+            width: Window width in pixels.
+            height: Window height in pixels.
+            turn_delay: Animation duration per turn in seconds.
+            title: Window title.
+        """
         ensure_display()
         try:
             self._pg: Any = importlib.import_module("pygame")
         except ImportError as exc:
             raise GuiUnavailable(
-                "pygame n'est pas installé. Lance : "
+                "pygame not installed. Run: "
                 "uv sync --extra pygame"
             ) from exc
 
@@ -84,13 +92,13 @@ class PygameVisualizer(Visualizer):
             except Exception:
                 pass
             raise GuiUnavailable(
-                f"impossible d'ouvrir la fenêtre Pygame : {exc}"
+                f"cannot open Pygame window: {exc}"
             ) from exc
 
         self._clock: Any = self._pg.time.Clock()
 
     def on_start(self, state: RenderState) -> None:
-        """Ouvre la fenêtre et dessine la position initiale."""
+        """Open the window and draw the initial position."""
         self._layout = ScreenLayout(state.graph, self.width, self.height)
         transitions = self._static_transitions(state)
         self._draw(state, transitions, 0.0, None)
@@ -98,7 +106,7 @@ class PygameVisualizer(Visualizer):
         self._pump_events()
 
     def on_turn(self, state: RenderState, record: TurnRecord) -> None:
-        """Anime les déplacements du tour."""
+        """Animate the turn movements."""
         if self._closed:
             return
         if self._layout is None:
@@ -128,7 +136,7 @@ class PygameVisualizer(Visualizer):
         self._pg.display.flip()
 
     def on_end(self, result: SimulationResult) -> None:
-        """Affiche le résultat final pendant un court instant."""
+        """Show the final result for a short time."""
         if self._closed or self._layout is None:
             return
         state = self._last_state
@@ -145,11 +153,11 @@ class PygameVisualizer(Visualizer):
             self._pg.display.flip()
 
     def should_stop(self) -> bool:
-        """Vrai si la fenêtre a été fermée."""
+        """Return True if the window was closed."""
         return self._closed
 
     def close(self) -> None:
-        """Ferme Pygame."""
+        """Close Pygame."""
         try:
             self._pg.quit()
         except Exception:
@@ -158,7 +166,7 @@ class PygameVisualizer(Visualizer):
     def _static_transitions(
         self, state: RenderState
     ) -> tuple[DroneTransition, ...]:
-        """Transitions immobiles, pour l'image initiale et finale."""
+        """Return static transitions for initial and final frames."""
         if self._layout is None:
             return ()
         record = TurnRecord(turn=state.turn)
@@ -168,7 +176,7 @@ class PygameVisualizer(Visualizer):
         return transitions
 
     def _pump_events(self) -> None:
-        """Traite les événements clavier et fenêtre."""
+        """Process keyboard and window events."""
         for event in self._pg.event.get():
             if event.type == self._pg.QUIT:
                 self._closed = True
@@ -185,7 +193,7 @@ class PygameVisualizer(Visualizer):
         ratio: float,
         result: SimulationResult | None,
     ) -> None:
-        """Dessine une image complète."""
+        """Draw a complete frame."""
         self._last_state = state
         if self._layout is None:
             return
@@ -209,7 +217,7 @@ class PygameVisualizer(Visualizer):
             self._draw_result(result)
 
     def _draw_header(self, state: RenderState) -> None:
-        """Bandeau supérieur avec les compteurs."""
+        """Top panel with counters."""
         self._rect(
             (0, 0, self.width, 100),
             GuiColors.panel,
@@ -227,16 +235,16 @@ class PygameVisualizer(Visualizer):
             GuiColors.text,
         )
         self._text(
-            f"Tour {state.turn:02d}   "
-            f"Livrés {state.delivered}/{state.total_drones}   "
-            f"Mouvements {state.moves}   Attentes {state.waits}   "
-            f"En vol {state.in_flight}",
+            f"Turn {state.turn:02d}   "
+            f"Delivered {state.delivered}/{state.total_drones}   "
+            f"Moves {state.moves}   Waits {state.waits}   "
+            f"In flight {state.in_flight}",
             (28, 58),
             21,
             GuiColors.muted,
         )
         self._text(
-            "ESPACE : pause    ÉCHAP : quitter",
+            "SPACE: pause    ESC: quit",
             (self.width - 28, 24),
             18,
             GuiColors.muted,
@@ -248,7 +256,7 @@ class PygameVisualizer(Visualizer):
         state: RenderState,
         transitions: tuple[DroneTransition, ...],
     ) -> None:
-        """Dessine les itinéraires prévus en transparence."""
+        """Draw planned routes in transparency."""
         if self._layout is None:
             return
         surface = self._pg.Surface(
@@ -268,7 +276,7 @@ class PygameVisualizer(Visualizer):
         self._screen.blit(surface, (0, 0))
 
     def _draw_connections(self, state: RenderState) -> None:
-        """Dessine les connexions du graphe."""
+        """Draw graph connections."""
         if self._layout is None:
             return
         active = {
@@ -296,7 +304,7 @@ class PygameVisualizer(Visualizer):
                 )
 
     def _draw_zones(self, state: RenderState) -> None:
-        """Dessine les zones, leurs noms et leurs capacités."""
+        """Draw zones, their names, and capacities."""
         if self._layout is None:
             return
         for zone in state.graph.zones():
@@ -331,8 +339,8 @@ class PygameVisualizer(Visualizer):
             elif zone.zone_type is ZoneType.BLOCKED:
                 label = "X"
 
-            # On alterne les étiquettes au-dessus et en dessous des zones :
-            # sur la carte challenger, les zones sont très nombreuses.
+            # Alternate labels above/below zones:
+            # on the challenger map, zones are very numerous.
             above = (zone.x + zone.y) % 2 == 0
             name_y = point[1] - radius - 8 if above else point[1] + radius + 8
             info_y = point[1] + radius + 8 if above else point[1] - radius - 18
@@ -356,7 +364,7 @@ class PygameVisualizer(Visualizer):
         transitions: tuple[DroneTransition, ...],
         ratio: float,
     ) -> None:
-        """Dessine les drones à leur position interpolée."""
+        """Draw drones at their interpolated position."""
         for index, transition in enumerate(transitions):
             point = transition.position(ratio)
             if transition.state is DroneState.DELIVERED:
@@ -383,7 +391,7 @@ class PygameVisualizer(Visualizer):
             )
 
     def _texture(self, drone_id: int) -> Any:
-        """Charge l'image du drone, ou retourne ``None``."""
+        """Load the drone image, or return ``None``."""
         if drone_id in self._textures:
             return self._textures[drone_id]
         path = self._assets.path_for(drone_id)
@@ -398,7 +406,7 @@ class PygameVisualizer(Visualizer):
         return texture
 
     def _draw_legend(self) -> None:
-        """Affiche la légende en bas de la fenêtre."""
+        """Draw the legend at the bottom of the window."""
         y = self.height - 32
         items = [
             ("START", GuiColors.start),
@@ -414,13 +422,13 @@ class PygameVisualizer(Visualizer):
             x += 145
 
     def _draw_result(self, result: SimulationResult) -> None:
-        """Affiche un panneau de fin par-dessus la carte."""
+        """Draw an end panel over the map."""
         overlay = self._pg.Surface(
             (self.width, self.height), self._pg.SRCALPHA
         )
         overlay.fill((0, 0, 0, 150))
         self._screen.blit(overlay, (0, 0))
-        status = "TERMINÉ" if result.success else "ARRÊTÉ"
+        status = "COMPLETE" if result.success else "STOPPED"
         self._text(
             status,
             (self.width / 2, self.height / 2 - 50),
@@ -429,8 +437,8 @@ class PygameVisualizer(Visualizer):
             center=True,
         )
         self._text(
-            f"{result.turns} tours - {result.delivered}/"
-            f"{result.total_drones} drones livrés",
+            f"{result.turns} turns - {result.delivered}/"
+            f"{result.total_drones} drones delivered",
             (self.width / 2, self.height / 2 + 10),
             26,
             GuiColors.text,
@@ -454,7 +462,7 @@ class PygameVisualizer(Visualizer):
         center: bool = False,
         right: bool = False,
     ) -> None:
-        """Dessine du texte avec une police mise en cache."""
+        """Draw text with a cached font."""
         font = self._font(size)
         surface = font.render(text, True, color)
         rect = surface.get_rect()
@@ -467,7 +475,7 @@ class PygameVisualizer(Visualizer):
         self._screen.blit(surface, rect)
 
     def _font(self, size: int) -> Any:
-        """Retourne une police de la taille demandée."""
+        """Return a font of the requested size."""
         if size not in self._fonts:
             self._fonts[size] = self._pg.font.Font(None, size)
         return self._fonts[size]
@@ -478,7 +486,7 @@ class PygameVisualizer(Visualizer):
         radius: float,
         color: tuple[int, int, int],
     ) -> None:
-        """Dessine un cercle plein."""
+        """Draw a filled circle."""
         self._pg.draw.circle(
             self._screen,
             color,
@@ -493,7 +501,7 @@ class PygameVisualizer(Visualizer):
         color: tuple[int, int, int],
         width: int,
     ) -> None:
-        """Dessine le contour d'un cercle."""
+        """Draw a circle outline."""
         self._pg.draw.circle(
             self._screen,
             color,
@@ -509,7 +517,7 @@ class PygameVisualizer(Visualizer):
         color: tuple[int, ...],
         width: int,
     ) -> None:
-        """Dessine une ligne."""
+        """Draw a line."""
         self._pg.draw.line(
             self._screen,
             color,
@@ -523,5 +531,5 @@ class PygameVisualizer(Visualizer):
         rect: tuple[int, int, int, int],
         color: tuple[int, int, int],
     ) -> None:
-        """Dessine un rectangle plein."""
+        """Draw a filled rectangle."""
         self._pg.draw.rect(self._screen, color, rect)

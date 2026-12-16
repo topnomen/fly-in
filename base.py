@@ -1,7 +1,7 @@
-"""Contrat de visualisation.
+"""Visualization contract.
 
-Le visualiseur reçoit une photo de la simulation et les mouvements du tour.
-Il ne modifie jamais la simulation.
+The visualizer receives a snapshot of the simulation and the turn's
+movements. It never modifies the simulation.
 """
 
 from __future__ import annotations
@@ -16,44 +16,44 @@ if TYPE_CHECKING:
 
 
 class Visualizer(ABC):
-    """Interface d'un visualiseur."""
+    """Visualizer interface."""
 
     @abstractmethod
     def on_start(self, state: RenderState) -> None:
-        """Appelé avant le premier tour."""
+        """Call before the first turn."""
 
     @abstractmethod
     def on_turn(self, state: RenderState, record: TurnRecord) -> None:
-        """Appelé après chaque tour."""
+        """Call after each turn."""
 
     @abstractmethod
     def on_end(self, result: SimulationResult) -> None:
-        """Appelé à la fin."""
+        """Call at the end."""
 
     @abstractmethod
     def close(self) -> None:
-        """Libère les ressources."""
+        """Release resources."""
 
     def should_stop(self) -> bool:
-        """Vrai si l'utilisateur ferme la fenêtre."""
+        """Return True if the user closed the window."""
         return False
 
 
 class NullVisualizer(Visualizer):
-    """Visualiseur silencieux pour les tests et les benchmarks."""
+    """Silent visualizer for tests and benchmarks."""
 
     def on_start(self, state: RenderState) -> None:
-        """Ignore le démarrage."""
+        """Ignore start."""
         return None
 
     def on_turn(self, state: RenderState, record: TurnRecord) -> None:
-        """Ignore le tour."""
+        """Ignore turn."""
         return None
 
     def on_end(self, result: SimulationResult) -> None:
-        """Ignore la fin."""
+        """Ignore end."""
         return None
 
     def close(self) -> None:
-        """Rien à faire."""
+        """Nothing to do."""
         return None

@@ -1,14 +1,14 @@
-"""Moteur de simulation Fly-in.
+"""Fly-in simulation engine.
 
-Le principe est simple :
+The principle is simple:
 
-1. les drones en vol arrivent dans leur zone ;
-2. le scheduler choisit les mouvements du tour ;
-3. on applique les mouvements ;
-4. les drones arrivés au but sont livrés.
+1. in-flight drones arrive at their zone;
+2. the scheduler picks the turn's movements;
+3. apply the movements;
+4. drones reaching the goal are delivered.
 
-Le scheduler est glouton : il traite d'abord les drones les plus proches du
-but, car ils libèrent leur zone pour les drones derrière eux.
+The scheduler is greedy: it processes drones closest to the goal first,
+since they free their zone for drones behind them.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from base import Visualizer
 
 @dataclass(frozen=True, slots=True)
 class SimulationConfig:
-    """Réglages de la simulation."""
+    """Simulation settings."""
 
     max_turns: int = 500
     stall_limit: int = 30
@@ -47,23 +47,29 @@ class SimulationConfig:
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """Mouvements acceptés pour un tour."""
+    """Accepted movements for a turn."""
 
     moves: tuple[Move, ...]
     waits: tuple[int, ...]
 
 
 class Scheduler:
-    """Décide qui bouge pendant un tour."""
+    """Decide who moves during a turn."""
 
     def __init__(self, graph: Graph, config: SimulationConfig) -> None:
+        """Initialize the scheduler.
+
+        Args:
+            graph: The map graph.
+            config: Simulation configuration.
+        """
         self.graph = graph
         self.config = config
 
     def plan(
         self, turn: int, drones: Sequence[Drone], occupancy: Occupancy
     ) -> Plan:
-        """Construit le plan du tour."""
+        """Build the turn plan."""
         zone_counts = dict(occupancy.zone_counts)
         link_counts = dict(occupancy.link_usage)
         reserved = dict(occupancy.reserved_arrivals.get(turn + 1, {}))
@@ -80,12 +86,12 @@ class Scheduler:
                 continue
             if target.is_blocked:
                 raise SimulationError(
-                    f"{drone.name} doit entrer dans une zone bloquée"
+                    f"{drone.name} must enter a blocked zone"
                 )
             link = self.graph.link_between(current, target)
             if link is None:
                 raise SimulationError(
-                    f"aucun lien entre '{current.name}' et '{target.name}'"
+                    f"no link between '{current.name}' and '{target.name}'"
                 )
 
             if target.is_restricted:
@@ -133,7 +139,7 @@ class Scheduler:
         return Plan(tuple(moves), tuple(waits))
 
     def _priority(self, drone: Drone) -> tuple[int, int, int]:
-        """Clé de tri : proche du but, puis attente, puis identifiant."""
+        """Sort key: closest to goal first, then wait time, then id."""
         if self.config.priority_policy == "critical":
             return (-drone.remaining_cost, -drone.waited_turns, drone.drone_id)
         if self.config.priority_policy == "fifo":
@@ -146,7 +152,7 @@ class Scheduler:
         counts: dict[str, int],
         reserved: dict[str, int],
     ) -> bool:
-        """Vérifie la capacité d'une zone, réservations comprises."""
+        """Check zone capacity, including reservations."""
         if zone.capacity is None:
             return True
         return bool(
@@ -163,7 +169,7 @@ class Scheduler:
         future: dict[str, int],
         transit: bool,
     ) -> bool:
-        """Vérifie la capacité d'un lien."""
+        """Check link capacity."""
         if counts.get(link.label, 0) + 1 > link.max_link_capacity:
             return False
         if (
@@ -181,7 +187,7 @@ class Scheduler:
         future: dict[str, int],
         transit: bool,
     ) -> None:
-        """Réserve une traversée de lien."""
+        """Reserve a link crossing."""
         counts[link.label] = counts.get(link.label, 0) + 1
         if transit and self.config.link_occupancy_turns == 2:
             future[link.label] = future.get(link.label, 0) + 1
@@ -189,7 +195,7 @@ class Scheduler:
 
 @dataclass
 class Stats:
-    """Compteurs de la simulation."""
+    """Simulation counters."""
 
     turns: int = 0
     moves: int = 0
@@ -198,7 +204,7 @@ class Stats:
     delivery_turns: list[int] = field(default_factory=list)
 
     def add(self, record: TurnRecord, delivered_now: int) -> None:
-        """Ajoute un tour aux statistiques."""
+        """Add a turn to statistics."""
         self.turns = record.turn
         self.moves += len(record.moves)
         self.waits += len(record.waits)
@@ -207,23 +213,23 @@ class Stats:
 
     @property
     def average_turn(self) -> float:
-        """Tour moyen de livraison."""
+        """Average delivery turn."""
         if not self.delivery_turns:
             return 0.0
         return sum(self.delivery_turns) / len(self.delivery_turns)
 
     def summary(self) -> str:
-        """Résumé lisible."""
+        """Readable summary."""
         return (
-            f"tours={self.turns} livrés={self.delivered} "
-            f"mouvements={self.moves} attentes={self.waits} "
-            f"tour_moyen={self.average_turn:.2f}"
+            f"turns={self.turns} delivered={self.delivered} "
+            f"moves={self.moves} waits={self.waits} "
+            f"avg_turn={self.average_turn:.2f}"
         )
 
 
 @dataclass(frozen=True, slots=True)
 class SimulationResult:
-    """Résultat final."""
+    """Final result."""
 
     success: bool
     turns: int
@@ -234,7 +240,7 @@ class SimulationResult:
 
 
 class Simulation:
-    """Fait avancer la simulation tour par tour."""
+    """Run the simulation turn by turn."""
 
     def __init__(
         self,
@@ -246,6 +252,17 @@ class Simulation:
         config: SimulationConfig,
         map_name: str,
     ) -> None:
+        """Initialize the simulation.
+
+        Args:
+            graph: The map graph.
+            drones: List of drones.
+            scheduler: The turn scheduler.
+            visualizer: The visualizer.
+            writer: The output writer.
+            config: Simulation configuration.
+            map_name: Name of the map file.
+        """
         self.graph = graph
         self.drones = list(drones)
         self.scheduler = scheduler
@@ -260,7 +277,7 @@ class Simulation:
         self.stall = 0
 
     def run(self) -> SimulationResult:
-        """Joue toute la partie."""
+        """Run the full simulation."""
         self.visualizer.on_start(self._render_state())
         if self.visualizer.should_stop():
             return self._stopped()
@@ -268,7 +285,7 @@ class Simulation:
         while not self._finished():
             if self.turn >= self.config.max_turns:
                 raise SimulationError(
-                    f"limite de {self.config.max_turns} tours atteinte"
+                    f"turn limit of {self.config.max_turns} reached"
                 )
             record = self.step()
             self.writer.write(record)
@@ -281,7 +298,7 @@ class Simulation:
                 self.stall += 1
                 if not self._flying() or self.stall > self.config.stall_limit:
                     raise DeadlockError(
-                        f"blocage au tour {self.turn} "
+                        f"deadlock at turn {self.turn} "
                         f"({self._positions()})"
                     )
 
@@ -296,7 +313,7 @@ class Simulation:
         return result
 
     def step(self) -> TurnRecord:
-        """Joue un seul tour."""
+        """Play a single turn."""
         self.turn += 1
         arrived: set[int] = set()
         arrival_moves = self._arrivals(arrived)
@@ -320,11 +337,11 @@ class Simulation:
             drone = self._drone(move.drone_id)
             if move.kind is ActionKind.MOVE:
                 if move.to_zone is None:
-                    raise SimulationError("mouvement sans destination")
+                    raise SimulationError("move without destination")
                 drone.move_to(move.to_zone)
             elif move.kind is ActionKind.TRANSIT:
                 if move.connection is None or move.to_zone is None:
-                    raise SimulationError("transit incomplet")
+                    raise SimulationError("incomplete transit")
                 drone.start_flight(move.connection, self.turn + 1)
                 future = self.reserved.setdefault(self.turn + 1, {})
                 future[move.to_zone.name] = (
@@ -355,7 +372,7 @@ class Simulation:
         return record
 
     def _arrivals(self, arrived: set[int]) -> list[Move]:
-        """Fait arriver les drones en vol."""
+        """Process in-flight drone arrivals."""
         moves: list[Move] = []
         for drone in self.drones:
             if (
@@ -365,15 +382,15 @@ class Simulation:
                 continue
             link = drone.in_flight_on
             if link is None:
-                raise SimulationError(f"{drone.name} vole sans lien")
+                raise SimulationError(f"{drone.name} flying without link")
             source = drone.route.zones[drone.route_index]
             target = drone.next_zone
             if target is None:
-                raise SimulationError(f"{drone.name} n'a pas de destination")
+                raise SimulationError(f"{drone.name} has no destination")
             places = self.reserved.get(self.turn, {}).get(target.name, 0)
             if places <= 0:
                 raise SimulationError(
-                    f"arrivée de {drone.name} sans réservation"
+                    f"{drone.name} arriving without reservation"
                 )
             self.reserved[self.turn][target.name] = places - 1
             drone.arrive(target)
@@ -392,7 +409,7 @@ class Simulation:
         return moves
 
     def _occupancy(self) -> Occupancy:
-        """Compte les drones dans les zones et sur les liens."""
+        """Count drones in zones and on links."""
         counts: dict[str, int] = {}
         for drone in self.drones:
             if drone.state is DroneState.IN_ZONE and drone.current_zone:
@@ -417,7 +434,7 @@ class Simulation:
         return Occupancy(counts, usage, reserved)
 
     def _render_state(self) -> RenderState:
-        """Prépare les données pour l'affichage."""
+        """Prepare data for display."""
         snapshots = tuple(
             DroneSnapshot(
                 drone.drone_id,
@@ -447,7 +464,7 @@ class Simulation:
         )
 
     def _check_capacity(self) -> None:
-        """Vérifie qu'aucune capacité n'est dépassée."""
+        """Verify no capacity is exceeded."""
         counts: dict[str, int] = {}
         for drone in self.drones:
             if drone.state is DroneState.IN_ZONE and drone.current_zone:
@@ -457,11 +474,11 @@ class Simulation:
             zone = self.graph.zone(name)
             if zone.capacity is not None and count > zone.capacity:
                 raise SimulationError(
-                    f"capacité dépassée dans '{name}'"
+                    f"capacity exceeded in '{name}'"
                 )
 
     def _at_end(self, drone: Drone) -> bool:
-        """Vrai si le drone est dans la zone d'arrivée."""
+        """Return True if drone is in the end zone."""
         return (
             drone.state is DroneState.IN_ZONE
             and drone.current_zone is not None
@@ -469,13 +486,13 @@ class Simulation:
         )
 
     def _finished(self) -> bool:
-        """Vrai si tous les drones sont livrés."""
+        """Return True if all drones are delivered."""
         return all(
             drone.state is DroneState.DELIVERED for drone in self.drones
         )
 
     def _flying(self) -> list[Drone]:
-        """Liste des drones en vol."""
+        """Return list of in-flight drones."""
         return [
             drone
             for drone in self.drones
@@ -483,40 +500,40 @@ class Simulation:
         ]
 
     def _delivered_count(self) -> int:
-        """Nombre de drones livrés."""
+        """Return the number of delivered drones."""
         return sum(
             1 for drone in self.drones
             if drone.state is DroneState.DELIVERED
         )
 
     def _drone(self, drone_id: int) -> Drone:
-        """Retrouve un drone par son identifiant."""
+        """Return a drone by its identifier."""
         for drone in self.drones:
             if drone.drone_id == drone_id:
                 return drone
-        raise SimulationError(f"drone inconnu : D{drone_id}")
+        raise SimulationError(f"unknown drone: D{drone_id}")
 
     def _positions(self) -> str:
-        """Résumé des positions pour les erreurs."""
+        """Return a position summary for errors."""
         parts: list[str] = []
         for drone in self.drones:
             if drone.state is DroneState.DELIVERED:
                 continue
             if drone.state is DroneState.IN_FLIGHT:
-                parts.append(f"{drone.name}=vol")
+                parts.append(f"{drone.name}=flight")
             elif drone.current_zone:
                 parts.append(f"{drone.name}={drone.current_zone.name}")
-        return ", ".join(parts) or "aucun drone actif"
+        return ", ".join(parts) or "no active drone"
 
     def _stopped(self) -> SimulationResult:
-        """Résultat quand l'utilisateur ferme la fenêtre."""
+        """Return the result when user closes the window."""
         result = SimulationResult(
             False,
             self.turn,
             self._delivered_count(),
             len(self.drones),
             self.stats,
-            "visualisation fermée",
+            "visualization closed",
         )
         self.visualizer.on_end(result)
         return result

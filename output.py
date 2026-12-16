@@ -1,8 +1,8 @@
-"""Sortie obligatoire de Fly-in.
+"""Fly-in mandatory output.
 
-Une ligne par tour, uniquement les mouvements :
-``D1-zone`` ou ``D1-connexion``. Les drones qui attendent ne sont pas
-affichés. Un tour sans mouvement produit une ligne vide.
+One line per turn, movements only:
+``D1-zone`` or ``D1-connection``. Waiting drones are not
+displayed. A turn with no movement produces an empty line.
 """
 
 from __future__ import annotations
@@ -15,27 +15,33 @@ from models import TurnRecord
 
 
 class Output:
-    """Écrit les mouvements sur stdout ou dans un flux de test."""
+    """Write movements to stdout or a test stream."""
 
     def __init__(self, stream: TextIO | None = None) -> None:
+        """Initialize the output writer.
+
+        Args:
+            stream: Output stream. Defaults to stdout.
+        """
         self.stream: TextIO = stream or sys.stdout
 
     def write(self, record: TurnRecord) -> None:
-        """Écrit la ligne d'un tour."""
+        """Write a turn line."""
         self.stream.write(record.line() + "\n")
         self.stream.flush()
 
     def close(self) -> None:
-        """Rien à fermer : stdout reste ouvert."""
+        """Nothing to close: stdout stays open."""
         return None
 
 
 class NullOutput(Output):
-    """Sortie silencieuse pour les tests et les benchmarks."""
+    """Silent output for tests and benchmarks."""
 
     def __init__(self) -> None:
+        """Initialize with an in-memory buffer."""
         super().__init__(io.StringIO())
 
     def write(self, record: TurnRecord) -> None:
-        """Ignore le tour."""
+        """Ignore the turn."""
         return None

@@ -1,4 +1,4 @@
-"""Benchmark des cartes de ``data/maps``."""
+"""Benchmark for maps in ``data/maps``."""
 
 import sys
 import time
@@ -17,22 +17,27 @@ from output import NullOutput
 
 
 class BenchmarkRunner:
-    """Exécute toutes les cartes et affiche un tableau."""
+    """Runs all maps and prints a summary table."""
 
     def __init__(self, maps: list[Path]) -> None:
+        """Initialize the benchmark runner.
+
+        Args:
+            maps: List of map file paths to benchmark.
+        """
         self.maps = maps
 
     def run(self) -> int:
-        """Lance le benchmark."""
+        """Run the benchmark."""
         print(
-            f"{'carte':<42} {'drones':>6} {'tours':>6} "
-            f"{'livrés':>7} {'temps':>9}", flush=True
+            f"{'map':<42} {'drones':>6} {'turns':>6} "
+            f"{'delivered':>7} {'time':>9}", flush=True
         )
         for path in self.maps:
             try:
                 drones, turns, delivered, elapsed = self._one(path)
             except Exception as exc:
-                print(f"{path.name:<42} ERREUR: {exc}", flush=True)
+                print(f"{path.name:<42} ERROR: {exc}", flush=True)
                 return 1
             print(
                 f"{path.name:<42} {drones:>6} {turns:>6} "
@@ -41,7 +46,7 @@ class BenchmarkRunner:
         return 0
 
     def _one(self, path: Path) -> tuple[int, int, int, float]:
-        """Exécute une carte."""
+        """Run a single map."""
         parsed = Parser(path).parse()
         graph = parsed.graph
         pathfinder = Pathfinder(graph)
@@ -75,7 +80,7 @@ class BenchmarkRunner:
 
 
 def main() -> int:
-    """Point d'entrée : joue toutes les cartes de ``data/maps``."""
+    """Entry point: runs all maps in ``data/maps``."""
     root = Path(__file__).resolve().parent / "data" / "maps"
     maps = sorted(root.glob("*/*.txt"))
     return BenchmarkRunner(maps).run()

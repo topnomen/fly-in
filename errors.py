@@ -1,9 +1,9 @@
-"""Exceptions du projet Fly-in.
+"""Fly-in project exceptions.
 
-Toutes les erreurs prévues par le programme héritent de ``FlyInError``.
-L'intérêt est simple : l'application peut afficher un message propre au lieu
-de laisser Python afficher une trace complète. Une erreur de fichier ou de
-syntaxe ne doit jamais faire planter le programme.
+All expected errors inherit from ``FlyInError``.
+This allows the application to display clean messages instead of
+letting Python print a full traceback. A file or syntax error should
+never crash the program.
 """
 
 from __future__ import annotations
@@ -12,15 +12,15 @@ from pathlib import Path
 
 
 class FlyInError(Exception):
-    """Erreur de base, maîtrisée par l'application."""
+    """Base error, handled by the application."""
 
 
 class ParseError(FlyInError):
-    """Erreur dans le fichier de carte.
+    """Error in the map file.
 
-    On garde le numéro de ligne et le texte de la ligne pour pouvoir afficher
-    un message précis, par exemple :
-    ``data/maps/bad.txt:4: type de zone inconnu 'fast'``.
+    Stores the line number and line text to provide a precise message,
+    for example:
+    ``data/maps/bad.txt:4: unknown zone type 'fast'``.
     """
 
     def __init__(
@@ -30,6 +30,14 @@ class ParseError(FlyInError):
         line_text: str,
         cause: str,
     ) -> None:
+        """Initialize the parse error.
+
+        Args:
+            source: Path to the map file.
+            line_no: Line number where the error occurred.
+            line_text: The content of the faulty line.
+            cause: Human-readable description of the error.
+        """
         self.source = source
         self.line_no = line_no
         self.line_text = line_text
@@ -37,37 +45,37 @@ class ParseError(FlyInError):
         super().__init__(self._message())
 
     def _message(self) -> str:
-        """Construit un message lisible avec la ligne fautive."""
+        """Build a readable message with the line number."""
         if self.line_no <= 0:
             return f"{self.source}: {self.cause}"
         return f"{self.source}:{self.line_no}: {self.cause}"
 
     def details(self) -> str:
-        """Retourne la ligne fautive, utile pour l'affichage en console."""
+        """Return the faulty line, useful for console display."""
         if self.line_no <= 0 or not self.line_text:
             return ""
         return f"  {self.line_no:>3} | {self.line_text}"
 
 
 class ValidationError(ParseError):
-    """Erreur sémantique : la syntaxe est bonne, mais la valeur est refusée."""
+    """Semantic error: syntax is valid but the value is rejected."""
 
 
 class GraphError(FlyInError):
-    """Le graphe est incohérent (doublon, start/end manquant, etc.)."""
+    """The graph is inconsistent (duplicate, missing start/end, etc.)."""
 
 
 class NoPathError(GraphError):
-    """Aucun chemin ne relie la zone de départ à la zone d'arrivée."""
+    """No path connects the start zone to the end zone."""
 
 
 class SimulationError(FlyInError):
-    """Erreur pendant l'exécution de la simulation."""
+    """Error during simulation execution."""
 
 
 class DeadlockError(SimulationError):
-    """La simulation est bloquée et aucun progrès n'est possible."""
+    """The simulation is stuck and no progress is possible."""
 
 
 class GuiUnavailable(FlyInError):
-    """La bibliothèque graphique ou l'affichage n'est pas disponible."""
+    """The graphical library or display is not available."""

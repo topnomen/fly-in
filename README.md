@@ -17,8 +17,7 @@ fewest possible simulation turns.
   alternative route generation via edge penalisation, and round-robin allocation
 - Turn-based simulation with simultaneous drone movement, capacity-aware
   scheduling, and deadlock prevention
-- Three visualisation backends: Pygame (default), Raylib, and coloured terminal
-- Optional `--capacity-info` flag for live capacity debugging (evaluation bonus)
+- Two visualisation backends: Pygame (default) and coloured terminal
 
 **Zone types and movement costs:**
 - `normal` (default): 1 turn
@@ -46,7 +45,7 @@ uv sync --extra gui --extra dev
 
 This installs:
 - `pydantic>=2.6` (core dependency)
-- `pygame>=2.5` and `raylib>=5.0` (graphical backends, via `gui` extra)
+- `pygame>=2.5` (graphical backend, via `gui` extra)
 - `flake8`, `mypy`, `pytest` (development tools, via `dev` extra)
 
 ### Usage
@@ -54,12 +53,11 @@ This installs:
 The program accepts exactly two arguments as specified in the subject:
 
 ```bash
-python3 main.py <map_file> [--gui pygame|raylib|none] [--capacity-info]
+python3 main.py <map_file> [--gui pygame|none]
 ```
 
 - `<map_file>`: path to a map file (required)
-- `--gui pygame|raylib|none`: visualisation backend (optional, defaults to pygame)
-- `--capacity-info`: show live capacity usage per zone/connection each turn (bonus)
+- `--gui pygame|none`: visualisation backend (optional, defaults to pygame)
 
 ### Makefile targets (mandatory per subject)
 
@@ -76,30 +74,23 @@ python3 main.py <map_file> [--gui pygame|raylib|none] [--capacity-info]
 # Default run (Pygame, easy map)
 make run
 
-# Specific map with Raylib
-make run MAP=data/maps/medium/03_priority_puzzle.txt ARGS="--gui raylib"
-
-# Terminal only (no graphical window)
+# Specific map with terminal only (no graphical window)
 make run MAP=data/maps/easy/01_linear_path.txt ARGS="--gui none"
 
 # Challenger map
 make run MAP=data/maps/challenger/01_the_impossible_dream.txt
-
-# Live capacity info (evaluation bonus)
-make run ARGS="--capacity-info"
 ```
 
 Direct uv commands:
 ```bash
 uv run python3 main.py data/maps/easy/01_linear_path.txt
-uv run python3 main.py data/maps/challenger/01_the_impossible_dream.txt --gui raylib
-uv run python3 main.py data/maps/easy/01_linear_path.txt --capacity-info
+uv run python3 main.py data/maps/challenger/01_the_impossible_dream.txt --gui none
 ```
 
 If uv uses a read-only cache, the Makefile sets `UV_CACHE_DIR=.uv-cache` and
 `UV_PROJECT_ENVIRONMENT=.venv` automatically.
 
-### Controls (graphical backends)
+### Controls (graphical backend)
 - `ESC` — quit
 - `SPACE` — pause/resume
 
@@ -178,7 +169,7 @@ Run benchmark: `.venv/bin/python -u benchmark.py`
 
 ## Visual Representation
 
-The simulator provides three visualisation backends, selectable via `--gui`:
+The simulator provides two visualisation backends, selectable via `--gui`:
 
 ### 1. Pygame (default)
 - 1800×950 window, 60 FPS, smooth drone interpolation between zones
@@ -190,15 +181,11 @@ The simulator provides three visualisation backends, selectable via `--gui`:
 - Real-time stats: turn, delivered, in-flight, waiting, elapsed time
 - Wide maps use independent X/Y scaling; long zone names abbreviated (e.g. `maze_loop1` → `ml1`)
 
-### 2. Raylib
-- Same features as Pygame, hardware-accelerated via OpenGL
-- May print OpenGL diagnostics to stderr (stdout stays clean for mandatory output)
-
-### 3. Terminal (fallback / `--gui none`)
+### 2. Terminal (fallback / `--gui none`)
 - Full Unicode dashboard with coloured output (ANSI)
 - Complete zone names (no abbreviation)
 - Legend explaining all symbols
-- Same real-time stats as graphical backends
+- Same real-time stats as graphical backend
 
 **Drone assets (optional):**
 Place PNG images in `assets/drones/`:
@@ -245,7 +232,6 @@ Simulation stops when all drones reach `end_hub`.
 - Dijkstra's algorithm: https://en.wikipedia.org/wiki/Dijkstra%27s_algorithm
 - uv package manager: https://docs.astral.sh/uv/
 - Pygame: https://www.pygame.org/docs/
-- Raylib: https://www.raylib.com/
 - pydantic v2: https://docs.pydantic.dev/
 - mypy: https://mypy.readthedocs.io/
 - flake8: https://flake8.pycqa.org/
@@ -257,7 +243,7 @@ AI was used to:
 - Discuss architecture and class design
 - Review parsing rules and movement constraints against the subject
 - Simplify and refactor code for readability (beginner-friendly)
-- Design the three visualisation backends (Pygame, Raylib, terminal)
+- Design the two visualisation backends (Pygame, terminal)
 - Propose test cases for edge cases (capacity, restricted zones, disconnected graphs)
 - Draft this README structure
 

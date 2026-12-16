@@ -1,8 +1,8 @@
-"""Tableau de bord terminal avec couleurs ANSI.
+"""ANSI terminal dashboard.
 
-Le tableau de bord est écrit sur un flux séparé (souvent ``stderr``) pour ne
-jamais casser la sortie obligatoire. Il montre les zones, les liens, les
-drones, les réservations et la ligne du tour.
+The dashboard is written to a separate stream (usually ``stderr``) to
+never break the mandatory output. It shows zones, links, drones,
+reservations, and the turn line.
 """
 
 from __future__ import annotations
@@ -36,23 +36,28 @@ _COLOR_CODES: dict[str, int] = {
 
 
 class AnsiPalette:
-    """Petite palette ANSI, désactivable pour les tests et les pipes."""
+    """Small ANSI palette, disabled for tests and pipes."""
 
     def __init__(self, enabled: bool = True) -> None:
+        """Initialize the palette.
+
+        Args:
+            enabled: Whether to output ANSI codes.
+        """
         self.enabled = enabled
 
     def colorize(self, text: str, code: int, *, bold: bool = False) -> str:
-        """Entoure ``text`` d'une couleur 256, si activé."""
+        """Wrap ``text`` in a 256-color code, if enabled."""
         if not self.enabled:
             return text
         prefix = "\x1b[1;" if bold else "\x1b["
         return f"{prefix}38;5;{code}m{text}\x1b[0m"
 
     def zone_code(self, zone: Zone) -> int:
-        """Choisit la couleur d'une zone.
+        """Choose a zone's color.
 
-        La couleur du fichier est prioritaire. Si elle est inconnue, on la
-        transforme en couleur stable pour éviter un rendu aléatoire.
+        The file color takes priority. If unknown, hash it to a stable
+        color to avoid random rendering.
         """
         if zone.color:
             named = _COLOR_CODES.get(zone.color.lower())
@@ -73,12 +78,12 @@ class AnsiPalette:
         return 252
 
     def reset(self) -> str:
-        """Séquence de remise à zéro."""
+        """Reset sequence."""
         return "\x1b[0m" if self.enabled else ""
 
 
 class TerminalVisualizer(Visualizer):
-    """Affiche un tableau de bord complet à chaque tour."""
+    """Display a full dashboard each turn."""
 
     def __init__(
         self,
@@ -88,25 +93,32 @@ class TerminalVisualizer(Visualizer):
         animate: bool = False,
         delay: float = 0.1,
         width: int = 96,
-        capacity_info: bool = False,
     ) -> None:
+        """Initialize the terminal visualizer.
+
+        Args:
+            stream: Output stream. Defaults to stderr.
+            color: Enable ANSI colors.
+            animate: Clear screen between turns.
+            delay: Delay between frames in seconds.
+            width: Dashboard width in characters.
+        """
         self.stream = stream or sys.stderr
         self.enabled = color and self.stream.isatty()
         self.palette = AnsiPalette(self.enabled)
         self.animate = animate and self.stream.isatty()
         self.delay = delay
         self.width = width
-        self.capacity_info = capacity_info
         self._started = time.perf_counter()
 
     def on_start(self, state: RenderState) -> None:
-        """Prépare le terminal et affiche un titre."""
+        """Prepare the terminal and show a title."""
         if self.animate:
             self.stream.write("\x1b[?25l")
         self._print(self._frame(state, None))
 
     def on_turn(self, state: RenderState, record: TurnRecord) -> None:
-        """Affiche une nouvelle image du tableau de bord."""
+        """Display a new dashboard frame."""
         if self.animate:
             self.stream.write("\x1b[H\x1b[2J")
         self._print(self._frame(state, record))
@@ -114,54 +126,35 @@ class TerminalVisualizer(Visualizer):
             time.sleep(self.delay)
 
     def on_end(self, result: SimulationResult) -> None:
-        """Affiche le résumé final."""
-        status = "SUCCÈS" if result.success else "ÉCHEC"
+        """Display the final summary."""
+        status = "SUCCESS" if result.success else "FAILURE"
         self._print(
             [
                 "",
                 f"=== {status} ===",
                 result.stats.summary(),
                 (
-                    f"temps réel : {time.perf_counter() - self._started:.4f}s"
+                    f"real time: {time.perf_counter() - self._started:.4f}s"
                 ),
             ]
         )
 
     def close(self) -> None:
-        """Restaure le curseur et les couleurs."""
+        """Restore cursor and colors."""
         if self.animate:
             self.stream.write("\x1b[?25h")
         self.stream.write(self.palette.reset() + "\n")
         self.stream.flush()
 
     def _print(self, lines: list[str]) -> None:
-        """Écrit un bloc de lignes sur le flux."""
+        """Write a block of lines to the stream."""
         self.stream.write("\n".join(lines) + "\n")
         self.stream.flush()
-
-    def _capacity_lines(self, state: RenderState) -> list[str]:
-        """Affiche les infos de capacité pour chaque zone et connexion."""
-        lines = ["INFOS CAPACITÉ"]
-        for zone in state.graph.zones():
-            cap = "∞" if zone.capacity is None else str(zone.capacity)
-            occ = state.occupancy.zone_count(zone)
-            reserved = state.occupancy.reserved(zone, state.turn + 1)
-            reserved_str = f" (+{reserved} réservé)" if reserved > 0 else ""
-            lines.append(
-                f"  {zone.name:<20} cap={cap:<3} occ={occ:<2}{reserved_str}"
-            )
-        for connection in state.graph.connections():
-            load = state.occupancy.link_count(connection)
-            cap_str = str(connection.max_link_capacity)
-            lines.append(
-                f"  {connection.label:<20} cap={cap_str:<3} used={load}"
-            )
-        return lines
 
     def _frame(
         self, state: RenderState, record: TurnRecord | None
     ) -> list[str]:
-        """Construit une image complète du tableau de bord."""
+        """Build a complete dashboard frame."""
         lines: list[str] = []
         title = (
             f"FLY-IN  map={state.map_name}  turn={state.turn:02d}  "
@@ -170,9 +163,9 @@ class TerminalVisualizer(Visualizer):
         lines.append("=" * self.width)
         lines.append(title)
         lines.append(
-            f"livrés {state.delivered}/{state.total_drones}   "
-            f"mouvements {state.moves}   attentes {state.waits}   "
-            f"en vol {state.in_flight}   temps {state.elapsed:.3f}s"
+            f"delivered {state.delivered}/{state.total_drones}   "
+            f"moves {state.moves}   waits {state.waits}   "
+            f"in flight {state.in_flight}   time {state.elapsed:.3f}s"
         )
         lines.append("-" * self.width)
         lines.extend(self._zones_lines(state))
@@ -181,23 +174,20 @@ class TerminalVisualizer(Visualizer):
         lines.append("-" * self.width)
         lines.extend(self._drones_lines(state))
         lines.append("-" * self.width)
-        if self.capacity_info:
-            lines.extend(self._capacity_lines(state))
-            lines.append("-" * self.width)
         if record is not None:
             line = record.line()
-            lines.append(f"T{record.turn:02d}  {line or '(aucun mouvement)'}")
+            lines.append(f"T{record.turn:02d}  {line or '(no movement)'}")
         else:
-            lines.append("T00  (départ)")
+            lines.append("T00  (start)")
         lines.append("=" * self.width)
         lines.append(
-            "Légende : S départ, E arrivée, ★ priority, ⚠ restricted, "
-            "✖ blocked, ● position, ✓ visité, ⇢ en vol"
+            "Legend: S start, E end, ★ priority, ⚠ restricted, "
+            "✖ blocked, ● position, ✓ visited, ⇢ in flight"
         )
         return lines
 
     def _zones_lines(self, state: RenderState) -> list[str]:
-        """Tableau des zones."""
+        """Zone table."""
         lines = ["ZONES"]
         by_zone: dict[str, list[DroneSnapshot]] = {}
         for drone in state.drones:
@@ -209,7 +199,7 @@ class TerminalVisualizer(Visualizer):
                 f"{symbol} {zone.name}", self.palette.zone_code(zone)
             )
             capacity = (
-                "∞"
+                "inf"
                 if zone.capacity is None
                 else ("—" if zone.is_blocked else str(zone.capacity))
             )
@@ -224,7 +214,7 @@ class TerminalVisualizer(Visualizer):
                 drones = "—"
             reserved = state.occupancy.reserved(zone, state.turn + 1)
             reserve_text = (
-                f"  réservé={reserved}" if reserved > 0 else ""
+                f"  reserved={reserved}" if reserved > 0 else ""
             )
             lines.append(
                 f"  {name:<22} cap={capacity:<2} occ={occupancy:<2} "
@@ -233,8 +223,8 @@ class TerminalVisualizer(Visualizer):
         return lines
 
     def _links_lines(self, state: RenderState) -> list[str]:
-        """Tableau des liens."""
-        lines = ["LIENS"]
+        """Link table."""
+        lines = ["LINKS"]
         for connection in state.graph.connections():
             load = state.occupancy.link_count(connection)
             flying = [
@@ -249,7 +239,7 @@ class TerminalVisualizer(Visualizer):
                     f"{drone.drone_id}→T{drone.arrival_turn}"
                     for drone in flying
                 )
-                suffix = f"  en vol: {names}"
+                suffix = f"  in flight: {names}"
             if (
                 not connection.zone_a.is_blocked
                 and not connection.zone_b.is_blocked
@@ -259,22 +249,22 @@ class TerminalVisualizer(Visualizer):
                     f"{shown}/{connection.max_link_capacity}{suffix}"
                 )
             else:
-                lines.append(f"  {connection.label:<16} bloqué")
+                lines.append(f"  {connection.label:<16} blocked")
         return lines
 
     def _drones_lines(self, state: RenderState) -> list[str]:
-        """Tableau des drones."""
+        """Drone table."""
         lines = ["DRONES"]
         for drone in state.drones:
             position = drone.zone_name or (
                 drone.in_flight_on or "—"
             )
             if drone.state is DroneState.DELIVERED:
-                state_text = "livré ✓"
+                state_text = "delivered"
             elif drone.state is DroneState.IN_FLIGHT:
-                state_text = f"vol (T{drone.arrival_turn})"
+                state_text = f"flight (T{drone.arrival_turn})"
             else:
-                state_text = "zone"
+                state_text = "in zone"
             next_zone = (
                 drone.route.zones[drone.route_index + 1].name
                 if drone.route_index + 1 < len(drone.route.zones)
@@ -283,13 +273,13 @@ class TerminalVisualizer(Visualizer):
             route = self._route_text(drone)
             lines.append(
                 f"  D{drone.drone_id:<2} {position:<8} {state_text:<10} "
-                f"next={next_zone:<5} reste={drone.remaining_cost:<2} "
-                f"attente={drone.waited_turns:<2} {route}"
+                f"next={next_zone:<5} rem={drone.remaining_cost:<2} "
+                f"wait={drone.waited_turns:<2} {route}"
             )
         return lines
 
     def _route_text(self, drone: DroneSnapshot) -> str:
-        """Dessine la route avec la position actuelle."""
+        """Draw the route with current position."""
         parts: list[str] = []
         for index, zone in enumerate(drone.route.zones):
             if index < drone.route_index:
@@ -302,7 +292,7 @@ class TerminalVisualizer(Visualizer):
         return ">".join(parts)
 
     def _symbol(self, zone: Zone) -> str:
-        """Symbole lisible pour le type de zone."""
+        """Readable symbol for zone type."""
         if zone.role.value == "start":
             return "S"
         if zone.role.value == "end":

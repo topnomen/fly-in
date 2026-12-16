@@ -1,20 +1,18 @@
-"""Point d'entrée de Fly-in.
+"""Fly-in entry point.
 
-Le programme prend la carte à simuler (obligatoire) et deux options
-facultatives :
+The program takes the map to simulate (required) and one optional
+argument:
 
-1. ``--gui pygame|raylib|none`` : interface graphique (pygame par défaut) ;
-2. ``--capacity-info`` : affiche les capacités de chaque zone et connexion.
+``--gui pygame|none``: graphical interface (pygame by default).
 
-Exemples d'utilisation ::
+Examples::
 
     python3 main.py data/maps/easy/01_linear_path.txt
     python3 main.py data/maps/easy/01_linear_path.txt --gui pygame
-    python3 main.py data/maps/challenger/01_the_impossible_dream.txt --gui raylib
+    python3 main.py data/maps/challenger/01_the_impossible_dream.txt --gui none
 
-Les autres réglages (taille de fenêtre, durée d'un tour, vitesse, etc.) sont
-des constantes fixes plus bas. Le sujet ne demande pas d'options pour les
-changer.
+Other settings (window size, turn duration, speed, etc.) are fixed
+constants below. The subject does not require options to change them.
 """
 
 from __future__ import annotations
@@ -34,9 +32,8 @@ from simulation import (
     SimulationConfig,
 )
 from base import Visualizer, NullVisualizer
-from terminal import TerminalVisualizer
 
-# Réglages fixes : le sujet ne demande pas de les exposer en options.
+# Fixed settings: the subject does not require them to be exposed as options.
 WINDOW_WIDTH = 1800
 WINDOW_HEIGHT = 950
 TURN_DELAY = 0.55
@@ -46,38 +43,33 @@ STALL_LIMIT = 30
 POLICY = "drain"
 
 USAGE = (
-    "Usage : python3 main.py <carte> [--gui pygame|raylib|none] "
-    "[--capacity-info]\n"
-    "Exemple : python3 main.py data/maps/easy/01_linear_path.txt\n"
+    "Usage: python3 main.py <map> [--gui pygame|none]\n"
+    "Example: python3 main.py data/maps/easy/01_linear_path.txt"
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Options:
-    """Les options acceptées par le programme.
+    """Program options.
 
-    - ``map_path`` : la carte à simuler (obligatoire) ;
-    - ``gui`` : ``pygame`` (défaut), ``raylib`` ou ``none`` (terminal) ;
-    - ``capacity_info`` : affiche les capacités à chaque tour.
+    - ``map_path``: the map to simulate (required);
+    - ``gui``: ``pygame`` (default) or ``none`` (no display).
     """
 
     map_path: str
     gui: str = "pygame"
-    capacity_info: bool = False
 
 
 def parse_args(argv: list[str]) -> Options:
-    """Lit ``sys.argv`` sans argparse.
+    """Parse ``sys.argv`` without argparse.
 
-    Formes acceptées :
+    Accepted forms:
 
-    - ``carte`` ;
-    - ``carte --gui pygame`` (ou ``raylib``, ou ``none``) ;
-    - ``carte --capacity-info`` ;
-    - ``carte --gui pygame --capacity-info``.
+    - ``map``
+    - ``map --gui pygame`` (or ``none``)
 
-    L'ordre des options n'a pas d'importance. Toute option inconnue est
-    refusée avec un message d'aide.
+    Option order does not matter. Unknown options are rejected
+    with a help message.
     """
     if not argv:
         print(USAGE, file=sys.stderr)
@@ -85,7 +77,6 @@ def parse_args(argv: list[str]) -> Options:
 
     map_path = argv[0]
     gui = "pygame"
-    capacity_info = False
     index = 1
 
     while index < len(argv):
@@ -96,31 +87,34 @@ def parse_args(argv: list[str]) -> Options:
                 print(USAGE, file=sys.stderr)
                 raise SystemExit(2)
             gui = argv[index]
-            if gui not in ("pygame", "raylib", "none"):
+            if gui not in ("pygame", "none"):
                 print(
-                    "fly-in: --gui doit valoir pygame, raylib ou none",
+                    "fly-in: --gui must be pygame or none",
                     file=sys.stderr,
                 )
                 raise SystemExit(2)
-        elif argument == "--capacity-info":
-            capacity_info = True
         else:
-            print(f"fly-in: option inconnue : {argument}", file=sys.stderr)
+            print(f"fly-in: unknown option: {argument}", file=sys.stderr)
             print(USAGE, file=sys.stderr)
             raise SystemExit(2)
         index += 1
 
-    return Options(map_path, gui, capacity_info)
+    return Options(map_path, gui)
 
 
 class Application:
-    """Assemble le parser, la simulation et la visualisation."""
+    """Assemble the parser, simulation, and visualization."""
 
     def __init__(self, options: Options) -> None:
+        """Initialize the application.
+
+        Args:
+            options: Parsed command-line options.
+        """
         self.options = options
 
     def run(self) -> int:
-        """Lance le programme et retourne un code de sortie."""
+        """Run the program and return an exit code."""
         writer = Output()
         visualizer: Visualizer = NullVisualizer()
         try:
@@ -159,29 +153,29 @@ class Application:
                 if result.reason:
                     print(f"fly-in: {result.reason}", file=sys.stderr)
                 return 0
-            if not isinstance(visualizer, TerminalVisualizer):
+            if not isinstance(visualizer, NullVisualizer):
                 print(f"fly-in: {result.stats.summary()}", file=sys.stderr)
             return 0
         except ParseError as exc:
-            print(f"fly-in: erreur: {exc}", file=sys.stderr)
+            print(f"fly-in: error: {exc}", file=sys.stderr)
             details = exc.details()
             if details:
                 print(details, file=sys.stderr)
             return 1
         except FlyInError as exc:
-            print(f"fly-in: erreur: {exc}", file=sys.stderr)
+            print(f"fly-in: error: {exc}", file=sys.stderr)
             return 1
         except UnicodeDecodeError as exc:
-            print(f"fly-in: encodage UTF-8 invalide: {exc}", file=sys.stderr)
+            print(f"fly-in: invalid UTF-8 encoding: {exc}", file=sys.stderr)
             return 1
         except OSError as exc:
-            print(f"fly-in: erreur fichier: {exc}", file=sys.stderr)
+            print(f"fly-in: file error: {exc}", file=sys.stderr)
             return 1
         except KeyboardInterrupt:
-            print("fly-in: interrompu", file=sys.stderr)
+            print("fly-in: interrupted", file=sys.stderr)
             return 130
-        except Exception as exc:  # garde-fou
-            print(f"fly-in: erreur interne: {exc}", file=sys.stderr)
+        except Exception as exc:  # safety net
+            print(f"fly-in: internal error: {exc}", file=sys.stderr)
             return 1
         finally:
             try:
@@ -194,47 +188,25 @@ class Application:
                 pass
 
     def _visualizer(self) -> Visualizer:
-        """Ouvre la GUI choisie, sinon le tableau de bord terminal."""
+        """Open the chosen GUI, or NullVisualizer (silent)."""
         gui = self._gui()
         if gui is not None:
             return gui
-        return TerminalVisualizer(
-            sys.stderr,
-            capacity_info=self.options.capacity_info,
-        )
+        return NullVisualizer()
 
     def _gui(self) -> Visualizer | None:
-        """Essaie la GUI demandée.
-
-        Par défaut on essaie Pygame. Si Pygame échoue, on essaie Raylib pour
-        que la visualisation fonctionne quand même. Si l'utilisateur a
-        explicitement demandé Raylib, on ne tente pas Pygame.
-        """
+        """Try the requested GUI (pygame only)."""
         selected = self.options.gui
         if selected == "none":
             return None
-        if selected == "pygame":
-            try:
-                return self._pygame()
-            except GuiUnavailable as exc:
-                print(f"fly-in: pygame indisponible ({exc})", file=sys.stderr)
-                try:
-                    return self._raylib()
-                except GuiUnavailable as other:
-                    print(f"fly-in: raylib indisponible ({other})", file=sys.stderr)
-                    return None
         try:
-            return self._raylib()
+            return self._pygame()
         except GuiUnavailable as exc:
-            print(f"fly-in: raylib indisponible ({exc})", file=sys.stderr)
-            try:
-                return self._pygame()
-            except GuiUnavailable as other:
-                print(f"fly-in: pygame indisponible ({other})", file=sys.stderr)
-                return None
+            print(f"fly-in: pygame unavailable ({exc})", file=sys.stderr)
+            return None
 
     def _pygame(self) -> Visualizer:
-        """Construit la fenêtre Pygame."""
+        """Build the Pygame window."""
         from pygame_view import PygameVisualizer
 
         return PygameVisualizer(
@@ -244,20 +216,9 @@ class Application:
             title=f"Fly-in - {Path(self.options.map_path).name}",
         )
 
-    def _raylib(self) -> Visualizer:
-        """Construit la fenêtre Raylib."""
-        from raylib_view import RaylibVisualizer
-
-        return RaylibVisualizer(
-            width=WINDOW_WIDTH,
-            height=WINDOW_HEIGHT,
-            turn_delay=TURN_DELAY,
-            title=f"Fly-in - {Path(self.options.map_path).name}",
-        )
-
 
 def main(argv: list[str] | None = None) -> int:
-    """Point d'entrée du programme."""
+    """Program entry point."""
     args = sys.argv[1:] if argv is None else list(argv)
     try:
         options = parse_args(args)

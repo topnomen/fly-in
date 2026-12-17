@@ -208,11 +208,15 @@ class Application:
         """Build the Pygame window."""
         from .pygame_view import PygameVisualizer
 
+        # Assets are in the src/ directory
+        assets_root = Path(__file__).parent
+
         return PygameVisualizer(
             width=WINDOW_WIDTH,
             height=WINDOW_HEIGHT,
             turn_delay=TURN_DELAY,
             title=f"Fly-in - {Path(self.options.map_path).name}",
+            assets_root=assets_root,
         )
 
 

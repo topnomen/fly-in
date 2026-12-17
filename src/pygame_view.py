@@ -47,6 +47,7 @@ class PygameVisualizer(Visualizer):
         height: int = 950,
         turn_delay: float = 0.55,
         title: str = "Fly-in",
+        assets_root: Path | None = None,
     ) -> None:
         """Initialize the visualizer.
 
@@ -74,7 +75,7 @@ class PygameVisualizer(Visualizer):
         self._layout: ScreenLayout | None = None
         self._last_state: RenderState | None = None
         self._fonts: dict[int, Any] = {}
-        self._assets = DroneAssets()
+        self._assets = DroneAssets(assets_root)
         self._textures: dict[int, Any] = {}
 
         try:

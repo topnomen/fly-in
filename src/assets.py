@@ -59,7 +59,9 @@ class DroneAssets:
         name = self.config.drones.get(drone_id)
         if name is None:
             # Try assets_data/drones/ first, then root
-            candidate = self.root / "assets_data" / "drones" / f"drone_{drone_id}.png"
+            candidate = (
+                self.root / "assets_data" / "drones" / f"drone_{drone_id}.png"
+            )
             if candidate.is_file():
                 return candidate
             candidate = self.root / f"drone_{drone_id}.png"

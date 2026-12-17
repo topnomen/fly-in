@@ -146,7 +146,8 @@ class Graph:
             connections: All connections between zones.
 
         Raises:
-            GraphError: If the graph is invalid (duplicates, missing start/end, etc.).
+            GraphError: If the graph is invalid (duplicates, missing
+            start/end, etc.).
         """
         self._zones: dict[str, Zone] = {}
         for zone in zones:

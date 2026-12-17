@@ -9,13 +9,13 @@ ARGS ?=
 .PHONY: install run debug clean lint
 
 install:
-	$(UV) sync --extra gui --extra dev
+	$(UV) sync
 
 run:
-	$(UV) run --extra gui python3 main.py $(MAP) $(ARGS)
+	$(UV) run python -m src $(MAP) $(ARGS)
 
 debug:
-	$(UV) run --extra gui python3 -m pdb main.py $(MAP) --gui none
+	$(UV) run python3 -m pdb -m src $(MAP) --gui none
 
 clean:
 	rm -rf .mypy_cache .pytest_cache .flake8_cache __pycache__
@@ -23,5 +23,5 @@ clean:
 	find . -type f -name '*.py[co]' -delete
 
 lint:
-	$(UV) run --extra dev flake8 .
-	$(UV) run --extra dev mypy . --strict
+	$(UV) run flake8 . --exclude=.venv,.uv-cache,.venv,dist,build,.mypy_cache,.pytest_cache,.pytest_cache,*.egg-info
+	$(UV) run mypy . --strict --exclude=.venv,.uv-cache,.venv,dist,build,.mypy_cache,.pytest_cache,.pytest_cache,*.egg-info

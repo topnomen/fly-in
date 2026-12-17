@@ -34,8 +34,8 @@ from pydantic import (
     model_validator,
 )
 
-from errors import GraphError, ParseError, ValidationError
-from models import (
+from .errors import GraphError, ParseError, ValidationError
+from .models import (
     Connection,
     Graph,
     Zone,
@@ -376,8 +376,6 @@ class Parser:
         if kind in ("greater_than", "greater_than_equal"):
             return f"{label} invalid: expected a positive integer"
         detail = str(error["msg"])
-        # Pydantic model validator messages start with
-        # "Value error, ...": strip this prefix for readability.
         prefix = "Value error, "
         if detail.startswith(prefix):
             detail = detail[len(prefix):]

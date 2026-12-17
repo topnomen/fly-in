@@ -1,6 +1,6 @@
 """Optional drone image loading.
 
-Images are located in ``assets/drones`` at the project root.
+Images are located in ``assets_data/drones`` at the project root.
 The ``assets.json`` file can associate a drone identifier with an image:
 
     {
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 
 class AssetConfig(BaseModel):
-    """Content of ``assets/drones/assets.json``."""
+    """Content of ``assets_data/drones/assets.json``."""
 
     default: str | None = None
     drones: dict[int, str] = Field(default_factory=dict)
@@ -34,7 +34,7 @@ class DroneAssets:
         """Initialize the asset loader.
 
         Args:
-            root: Root directory containing assets/drones. Defaults to
+            root: Root directory containing assets_data/drones. Defaults to
                 current directory.
         """
         self.root = root or Path(".")
@@ -42,7 +42,10 @@ class DroneAssets:
 
     def _load_config(self) -> AssetConfig:
         """Load the JSON config, or return an empty configuration."""
-        path = self.root / "assets.json"
+        # Look for assets.json in assets_data/ first, then fallback to root
+        path = self.root / "assets_data" / "assets.json"
+        if not path.is_file():
+            path = self.root / "assets.json"
         if not path.is_file():
             return AssetConfig()
         try:
@@ -55,13 +58,25 @@ class DroneAssets:
         """Return the image path for a drone, or ``None`` if not found."""
         name = self.config.drones.get(drone_id)
         if name is None:
+            # Try assets_data/drones/ first, then root
+            candidate = self.root / "assets_data" / "drones" / f"drone_{drone_id}.png"
+            if candidate.is_file():
+                return candidate
             candidate = self.root / f"drone_{drone_id}.png"
             if candidate.is_file():
                 return candidate
             name = self.config.default
         if name is None:
+            # Try assets_data/ first, then root
+            candidate = self.root / "assets_data" / "default.png"
+            if candidate.is_file():
+                return candidate
             candidate = self.root / "default.png"
             return candidate if candidate.is_file() else None
+        # Try assets_data/ first, then root
+        candidate = self.root / "assets_data" / name
+        if candidate.is_file():
+            return candidate
         candidate = (self.root / name).resolve()
         root = self.root.resolve()
         if root not in candidate.parents and candidate != root:

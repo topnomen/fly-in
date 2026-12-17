@@ -18,8 +18,8 @@ import heapq
 from itertools import cycle
 from typing import Mapping, Sequence
 
-from errors import NoPathError
-from models import Connection, Drone, Graph, Route, Zone
+from .errors import NoPathError
+from .models import Connection, Drone, Graph, Route, Zone
 
 
 class Pathfinder:
@@ -44,7 +44,6 @@ class Pathfinder:
             return Route((start,), 0)
 
         penalties = penalties or {}
-        # Key favors cost, then priority zones.
         best: dict[str, tuple[int, int]] = {start.name: (0, 0)}
         previous: dict[str, str] = {}
         queue: list[tuple[int, int, str]] = [(0, 0, start.name)]

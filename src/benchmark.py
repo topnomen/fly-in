@@ -4,16 +4,16 @@ import sys
 import time
 from pathlib import Path
 
-from models import Drone, Route
-from parser import Parser
-from pathfinding import Pathfinder, RouteAllocator
-from simulation import (
+from src.models import Drone, Route
+from src.parser import Parser
+from src.pathfinding import Pathfinder, RouteAllocator
+from src.simulation import (
     Scheduler,
     Simulation,
     SimulationConfig,
 )
-from base import NullVisualizer
-from output import NullOutput
+from src.base import NullVisualizer
+from src.output import NullOutput
 
 
 class BenchmarkRunner:

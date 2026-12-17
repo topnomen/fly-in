@@ -14,12 +14,12 @@ import os
 import time
 from typing import TYPE_CHECKING, Any
 
-from errors import GuiUnavailable
-from models import DroneState, ZoneType
-from models import RenderState, TurnRecord
-from assets import DroneAssets
-from base import Visualizer
-from gui_common import (
+from .errors import GuiUnavailable
+from .models import DroneState, ZoneType
+from .models import RenderState, TurnRecord
+from .assets import DroneAssets
+from .base import Visualizer
+from .gui_common import (
     DELIVERED_OFFSETS,
     DroneTransition,
     GuiColors,
@@ -28,18 +28,13 @@ from gui_common import (
     ensure_display,
 )
 
-# Pygame prints a banner on stdout, which would break the mandatory
-# ``D1-A`` output. Disable it before importing the module.
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
-# Mesa (Linux graphics driver) prints verbose diagnostics on
-# stderr ("Failed to query drm device", etc.). Force software
-# rendering to silence them: output stays clean during defense.
 os.environ.setdefault("MESA_DEBUG", "silent")
 os.environ.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
 
 if TYPE_CHECKING:
-    from simulation import SimulationResult
+    from .simulation import SimulationResult
 
 
 class PygameVisualizer(Visualizer):
@@ -339,8 +334,6 @@ class PygameVisualizer(Visualizer):
             elif zone.zone_type is ZoneType.BLOCKED:
                 label = "X"
 
-            # Alternate labels above/below zones:
-            # on the challenger map, zones are very numerous.
             above = (zone.x + zone.y) % 2 == 0
             name_y = point[1] - radius - 8 if above else point[1] + radius + 8
             info_y = point[1] + radius + 8 if above else point[1] - radius - 18

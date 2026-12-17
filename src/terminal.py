@@ -12,12 +12,12 @@ import sys
 import time
 from typing import TextIO, TYPE_CHECKING
 
-from models import DroneState, Zone, ZoneType
-from models import DroneSnapshot, RenderState, TurnRecord
-from base import Visualizer
+from .models import DroneState, Zone, ZoneType
+from .models import DroneSnapshot, RenderState, TurnRecord
+from .base import Visualizer
 
 if TYPE_CHECKING:
-    from simulation import SimulationResult
+    from .simulation import SimulationResult
 
 
 _COLOR_CODES: dict[str, int] = {

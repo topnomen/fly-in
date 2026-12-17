@@ -17,8 +17,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from errors import DeadlockError, SimulationError
-from models import (
+from .errors import DeadlockError, SimulationError
+from .models import (
     ActionKind,
     Connection,
     Drone,
@@ -31,8 +31,8 @@ from models import (
     TurnRecord,
     Zone,
 )
-from output import Output
-from base import Visualizer
+from .output import Output
+from .base import Visualizer
 
 
 @dataclass(frozen=True, slots=True)

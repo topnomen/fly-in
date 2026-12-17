@@ -19,8 +19,8 @@ import os
 import sys
 from dataclasses import dataclass
 
-from errors import GuiUnavailable
-from models import (
+from .errors import GuiUnavailable
+from .models import (
     ActionKind,
     Connection,
     DroneState,
@@ -35,8 +35,6 @@ from models import (
 Point = tuple[float, float]
 RGB = tuple[int, int, int]
 
-# Small offsets to prevent delivered drones from overlapping on
-# the end zone. Values are in pixels.
 DELIVERED_OFFSETS: tuple[Point, ...] = (
     (0.0, -34.0),
     (34.0, 0.0),
@@ -192,9 +190,6 @@ class ScreenLayout:
         available_x = max(1, width - 2 * margin)
         available_y = max(1, height - top - bottom)
 
-        # A very wide map (challenger) would be reduced to a thin
-        # strip if we kept the same scale factor in x and y.
-        # We stretch both axes separately for wide maps.
         if (
             span_x >= 10
             and len(zones) > 15

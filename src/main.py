@@ -21,19 +21,18 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from errors import FlyInError, GuiUnavailable, ParseError
-from models import Drone, Route
-from output import Output
-from parser import Parser
-from pathfinding import Pathfinder, RouteAllocator
-from simulation import (
+from .errors import FlyInError, GuiUnavailable, ParseError
+from .models import Drone, Route
+from .output import Output
+from .parser import Parser
+from .pathfinding import Pathfinder, RouteAllocator
+from .simulation import (
     Scheduler,
     Simulation,
     SimulationConfig,
 )
-from base import Visualizer, NullVisualizer
+from .base import Visualizer, NullVisualizer
 
-# Fixed settings: the subject does not require them to be exposed as options.
 WINDOW_WIDTH = 1800
 WINDOW_HEIGHT = 950
 TURN_DELAY = 0.55
@@ -174,7 +173,7 @@ class Application:
         except KeyboardInterrupt:
             print("fly-in: interrupted", file=sys.stderr)
             return 130
-        except Exception as exc:  # safety net
+        except Exception as exc:
             print(f"fly-in: internal error: {exc}", file=sys.stderr)
             return 1
         finally:
@@ -207,7 +206,7 @@ class Application:
 
     def _pygame(self) -> Visualizer:
         """Build the Pygame window."""
-        from pygame_view import PygameVisualizer
+        from .pygame_view import PygameVisualizer
 
         return PygameVisualizer(
             width=WINDOW_WIDTH,

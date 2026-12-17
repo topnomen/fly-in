@@ -11,7 +11,7 @@ import io
 import sys
 from typing import TextIO
 
-from models import TurnRecord
+from .models import TurnRecord
 
 
 class Output:

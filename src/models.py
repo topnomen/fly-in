@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Iterable, Mapping
 
-from errors import GraphError, NoPathError
+from .errors import GraphError, NoPathError
 
 
 class ZoneType(str, Enum):

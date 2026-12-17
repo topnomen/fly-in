@@ -8,11 +8,8 @@ authors = [{ name = "42 student" }]
 dependencies = [
     "pydantic>=2.6",
     "pygame>=2.5",
-]
-
-[project.optional-dependencies]
-dev = [
     "flake8>=6.0",
+    "flake8-docstrings>=1.7.0",
     "mypy>=1.8",
 ]
 

@@ -1,9 +1,6 @@
 UV ?= uv
-UV_CACHE_DIR := $(CURDIR)/.uv-cache
-UV_PROJECT_ENVIRONMENT := $(CURDIR)/.venv
-export UV_CACHE_DIR UV_PROJECT_ENVIRONMENT
 
-MAP ?= data/maps/easy/01_linear_path.txt
+MAP ?= maps/easy/01_linear_path.txt
 ARGS ?=
 
 .PHONY: install run debug clean lint
@@ -12,7 +9,7 @@ install:
 	$(UV) sync
 
 run:
-	$(UV) run python -m src $(MAP) $(ARGS)
+	$(UV) run python3 -m src $(MAP) $(ARGS)
 
 debug:
 	$(UV) run python3 -m pdb -m src $(MAP) --gui none

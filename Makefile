@@ -1,4 +1,7 @@
 UV ?= uv
+UV_CACHE_DIR := $(CURDIR)/.uv-cache
+UV_PROJECT_ENVIRONMENT := $(CURDIR)/.venv
+export UV_CACHE_DIR UV_PROJECT_ENVIRONMENT
 
 MAP ?= maps/easy/01_linear_path.txt
 ARGS ?=

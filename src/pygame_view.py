@@ -12,6 +12,7 @@ from __future__ import annotations
 import importlib
 import os
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .errors import GuiUnavailable

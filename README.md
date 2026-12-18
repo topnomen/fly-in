@@ -242,9 +242,4 @@ Simulation stops when all drones reach `end_hub`.
 AI was used to:
 - Discuss architecture and class design
 - Review parsing rules and movement constraints against the subject
-- Simplify and refactor code for readability (beginner-friendly)
 - Design the two visualisation backends (Pygame, terminal)
-- Propose test cases for edge cases (capacity, restricted zones, disconnected graphs)
-- Draft this README structure
-
-All AI-generated code was reviewed, tested, and understood before inclusion.
